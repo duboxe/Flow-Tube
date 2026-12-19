@@ -287,7 +287,7 @@ public final class MainActivity extends Activity {
         ScrollView channelScroll=new ScrollView(this);channelScroll.setFillViewport(false);
         center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,5));
         channelList=col();channelScroll.addView(channelList);
-        footer=text("▦  GUIA DE PROGRAMAÇÃO (EPG)    •    Media3: TS / HLS    •    ← Categorias no player    •    OK Selecionar",13,0xffaabed2,false);
+        footer=text("▦  EPG: EM BREVE    •    Media3: TS / HLS    •    ← Categorias no player    •    OK Selecionar",13,0xffaabed2,false);
         footer.setBackgroundColor(0xff1b2839);
         footer.setPadding(px(22),px(6),px(10),px(6));page.addView(footer,lp(-1,34,0));
         renderCats();renderChannels();
@@ -417,10 +417,10 @@ public final class MainActivity extends Activity {
         for(Ch alt:group)if(alt.id!=ch.id)ordered.add(alt);
         for(int round=0;round<2;round++){
             for(Ch source:ordered){
-                if(!source.directSource.isEmpty()&&(source.directSource.startsWith("https://")||source.directSource.startsWith("http://")))
-                    attempts.add(new Attempt(source,"direct",source.directSource));
                 if(tsAllowed)attempts.add(new Attempt(source,"ts",null));
                 if(hlsAllowed)attempts.add(new Attempt(source,"m3u8",null));
+                if(!source.directSource.isEmpty()&&(source.directSource.startsWith("https://")||source.directSource.startsWith("http://")))
+                    attempts.add(new Attempt(source,"direct",source.directSource));
             }
         }
         attemptIndex=0;lastPlaybackError="";
