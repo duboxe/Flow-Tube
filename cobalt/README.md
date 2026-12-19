@@ -16,8 +16,12 @@ Este não é um projeto Gradle. Requer Linux, Android SDK/toolchains, JDK, depot
 
 ```bash
 # Na raiz do repositório Flow-Tube, após configurar depot_tools no PATH:
+bash cobalt/build-android-arm64.sh --preflight
+# Após instalar ferramentas e preparar Linux:
 bash cobalt/build-android-arm64.sh
 ```
+
+A verificação `--preflight` testa ferramentas, ambiente Linux e espaço disponível, mas **não** compila o motor. O workflow `Validate Flow Tube Cobalt experiment` verifica sintaxe do script; a compilação nativa real exige um runner muito mais robusto que nosso Gradle CI.
 
 O script sincroniza um snapshot do Cobalt oficial, altera **somente** o pacote e rótulo experimental e tenta compilar o APK Cobalt Android ARM64, separado dos builds WebView da branch main. **Não executamos esse build nativo ainda; não há APK Cobalt validado.**
 
@@ -35,5 +39,7 @@ O script sincroniza um snapshot do Cobalt oficial, altera **somente** o pacote e
 - `app/` — cliente Flow Tube próprio (Gradle Android) já testado, baseado em WebView e código Java.
 - `cobalt/` — receita **experimental** para build da engine nativa em checkout separado. O executável Cobalt não é uma biblioteca AAR que se possa adicionar ao `app/build.gradle`.
 - `cobalt-experimental-output/` — destino dos APKs gerados pelo build externo, caso ele conclua.
+
+**Atenção:** o script apenas modifica o identificador e o nome experimentais. Ele não produz uma tela `Dev. Du Boxe TV` pronta; isso precisa ser implementado no sistema de recursos GN do Cobalt. Não aceitaremos um APK com marca incompleta como lançamento.
 
 A implementação Cobalt final exigirá integrar identidade visual e inicialização do app na aplicação nativa GN/JNI, compilar e validar em dispositivos. A licença aberta permite modificações dentro das condições de cada componente, mas **não garante** que funcionalidades ou acessos ao YouTube continuarão disponíveis.
