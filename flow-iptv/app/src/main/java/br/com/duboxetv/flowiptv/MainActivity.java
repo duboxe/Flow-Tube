@@ -667,6 +667,178 @@ public final class MainActivity extends Activity {
             }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
         });
     }
+
+    private List<Program> parseSchedule(JSONObject json){
+        JSONArray items=json.optJSONArray("epg_listings");
+        if(items==null)items=json.optJSONArray("epg");
+        List<Program> list=new ArrayList<>();
+        if(items==null)return list;
+        for(int i=0;i<items.length();i++){
+            JSONObject entry=items.optJSONObject(i);
+            if(entry==null)continue;
+            long start=epoch(entry.optString("start_timestamp","0"));
+            long end=epoch(entry.optString("stop_timestamp","0"));
+            if(end==0)end=epoch(entry.optString("end_timestamp","0"));
+            if(start<=0)start=parseEpgTime(entry.optString("start"));
+            if(end<=0)end=parseEpgTime(entry.optString("end"));
+            if(start<=0||end<=start)continue;
+            String title=entry.optString("title","").trim();
+            if("1".equals(entry.optString("title_is_base64","1")) &&
+                title.matches("[A-Za-z0-9+/=\\r\\n]+")){
+                try {
+                    String decoded=new String(Base64.decode(title,Base64.DEFAULT),StandardCharsets.UTF_8);
+                    if(!decoded.isEmpty()&&!decoded.contains("\uFFFD")&&!decoded.contains("\u0000"))
+                        title=decoded.trim();
+                }catch(Exception ignored){}
+            }
+            list.add(new Program(start,end,title.isEmpty()?"Sem título":title));
+        }
+        Collections.sort(list,Comparator.comparingLong(p->p.start));
+        return list;
+    }
+    private Program currentProgram(List<Program> list){
+        long now=System.currentTimeMillis()/1000L;
+        if(list!=null)for(Program p:list)if(p.start<=now&&now<p.end)return p;
+        return null;
+    }
+    private Program followingProgram(List<Program> list){
+        long now=System.currentTimeMillis()/1000L;
+        if(list!=null)for(Program p:list)if(p.start>now)return p;
+        return null;
+    }
+    private String hhmm(long seconds){
+        return new SimpleDateFormat("HH:mm",Locale.getDefault()).format(new Date(seconds*1000L));
+    }
+    private void requestSchedule(Ch channel,boolean daily,Runnable callback){
+        if(channel==null)return;
+        int id=channel.id;
+        if(schedules.containsKey(id)){
+            List<Program> cached=schedules.get(id);
+            if(!daily||(cached!=null&&cached.size()>12)){
+                if(callback!=null)callback.run();
+                return;
+            }
+        }
+        if(schedulePending.contains(id))return;
+        schedulePending.add(id);
+        executor.execute(()->{
+            List<Program> list=new ArrayList<>();
+            try{
+                String action=daily?"get_simple_data_table":"get_short_epg";
+                Uri target=Uri.parse(api(action)).buildUpon()
+                    .appendQueryParameter("stream_id",String.valueOf(id))
+                    .appendQueryParameter("limit",daily?"200":"12").build();
+                list=parseSchedule(new JSONObject(request(target.toString())));
+                if(daily&&list.isEmpty()){
+                    Uri fallback=Uri.parse(api("get_short_epg")).buildUpon()
+                        .appendQueryParameter("stream_id",String.valueOf(id))
+                        .appendQueryParameter("limit","24").build();
+                    list=parseSchedule(new JSONObject(request(fallback.toString())));
+                }
+            }catch(Exception ignored){}
+            final List<Program> result=list;
+            runOnUiThread(()->{
+                schedulePending.remove(id);
+                if(!result.isEmpty()){
+                    schedules.put(id,result);
+                    Program now=currentProgram(result);
+                    if(now!=null)programs.put(id,now);
+                }
+                if(callback!=null)callback.run();
+            });
+        });
+    }
+    private void closeGuide(){
+        if(layer!=null){
+            View old=layer.findViewWithTag("epg_overlay");
+            if(old!=null)layer.removeView(old);
+        }
+        epgOverlay=false;
+        if(layer!=null)layer.requestFocus();
+    }
+    private void showNowAndNext(){
+        if(!full||kidsMode)return;
+        if(drawer)removeDrawer();
+        closeGuide();
+        epgOverlay=true;
+        LinearLayout panel=col();
+        panel.setTag("epg_overlay");
+        panel.setPadding(px(19),px(10),px(19),px(12));
+        panel.setBackground(shape(0xf0091014,CYAN));
+        FrameLayout.LayoutParams panelParams=new FrameLayout.LayoutParams(-1,px(185),Gravity.BOTTOM);
+        panelParams.setMargins(px(16),0,px(16),px(12));
+        layer.addView(panel,panelParams);
+        String name=playingChannel==null?"Canal":playingChannel.name;
+        panel.addView(text("📺  "+name+"  •  PROGRAMAÇÃO",17,CYAN,true),lp(-1,36,1));
+        TextView current=text("AGORA  •  Consultando programação...",14,Color.WHITE,false);
+        TextView next=text("PRÓXIMO  •  Consultando programação...",14,0xffd3dbe0,false);
+        panel.addView(current,lp(-1,37,1));
+        panel.addView(next,lp(-1,37,1));
+        Button close=button("FECHAR",this::closeGuide);
+        panel.addView(close,lp(110,39,1));
+        final int channelId=playingChannel==null?0:playingChannel.id;
+        Runnable refresh=()->{
+            if(!full||!epgOverlay||panel.getParent()==null||playingChannel==null||playingChannel.id!=channelId)return;
+            List<Program> list=schedules.get(channelId);
+            Program now=currentProgram(list),soon=followingProgram(list);
+            current.setText(now==null?"AGORA  •  Programação não disponível":
+                "AGORA   "+hhmm(now.start)+"–"+hhmm(now.end)+"  "+now.title);
+            next.setText(soon==null?"PRÓXIMO  •  Programação não disponível":
+                "PRÓXIMO  "+hhmm(soon.start)+"–"+hhmm(soon.end)+"  "+soon.title);
+        };
+        refresh.run();
+        requestSchedule(playingChannel,false,refresh);
+        close.requestFocus();
+    }
+    private void showDailyGuide(){
+        if(!full||kidsMode)return;
+        if(drawer)removeDrawer();
+        closeGuide();
+        epgOverlay=true;
+        LinearLayout panel=col();
+        panel.setTag("epg_overlay");
+        panel.setPadding(px(12),px(12),px(12),px(12));
+        panel.setBackground(shape(0xf0091014,CYAN));
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(px(460),-1,Gravity.RIGHT);
+        params.setMargins(0,px(9),px(10),px(9));
+        layer.addView(panel,params);
+        panel.addView(text("📅  GRADE DIÁRIA",19,CYAN,true),lp(-1,43,0));
+        panel.addView(text(playingChannel==null?"Canal":playingChannel.name,14,Color.WHITE,true),lp(-1,37,1));
+        ScrollView scroll=new ScrollView(this);
+        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout entries=col();
+        scroll.addView(entries);
+        Button close=button("FECHAR GRADE",this::closeGuide);
+        panel.addView(close,lp(-1,43,1));
+        int channelId=playingChannel==null?0:playingChannel.id;
+        Runnable render=()->{
+            if(!full||!epgOverlay||entries.getParent()==null||playingChannel==null||playingChannel.id!=channelId)return;
+            entries.removeAllViews();
+            List<Program> list=schedules.get(channelId);
+            if(list==null||list.isEmpty()){
+                entries.addView(text("Sem grade de programação disponível pela API XC.",13,Color.WHITE,false),lp(-1,70,3));
+                return;
+            }
+            long now=System.currentTimeMillis()/1000L;
+            SimpleDateFormat df=new SimpleDateFormat("yyyyMMdd",Locale.getDefault());
+            String today=df.format(new Date(now*1000L));
+            int count=0;
+            for(Program program:list){
+                if(!today.equals(df.format(new Date(program.start*1000L))))continue;
+                boolean active=program.start<=now&&now<program.end;
+                TextView row=text(hhmm(program.start)+" – "+hhmm(program.end)+"\n"+program.title,14,Color.WHITE,false);
+                row.setPadding(px(10),px(5),px(10),px(5));
+                row.setBackground(shape(active?0xff174553:0xff1d2327,active?CYAN:0xff35404a));
+                entries.addView(row,lp(-1,71,2));
+                count++;
+            }
+            if(count==0)entries.addView(text("Nenhuma programação de hoje informada pelo servidor.",13,Color.WHITE,false),lp(-1,70,3));
+        };
+        entries.addView(text("Consultando programação diária...",13,Color.WHITE,false),lp(-1,50,2));
+        render.run();
+        requestSchedule(playingChannel,true,render);
+        close.requestFocus();
+    }
     private void updateProgramBar(FrameLayout track,View bar,Program p){
         long now=System.currentTimeMillis()/1000L;
         if(p.end<=p.start || now<p.start || now>=p.end){
