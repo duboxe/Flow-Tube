@@ -194,7 +194,7 @@ public class MainActivity extends Activity {
                         case 2:
                             new AlertDialog.Builder(this)
                                     .setTitle("Flow Tube")
-                                    .setMessage("Versão 0.3.0 de teste\nDev. Du Boxe TV\\n\\nAplicativo Android TV independente, baseado em WebView. Não possui atualizador automático. A disponibilidade de vídeos e login depende do YouTube e do WebView instalado.")
+                                    .setMessage("Versão 0.3.0 de teste\nDev. Du Boxe TV\n\nAplicativo Android TV independente, baseado em WebView. Não possui atualizador automático. A disponibilidade de vídeos e login depende do YouTube e do WebView instalado.")
                                     .setPositiveButton("Fechar", (d, w) -> browser.requestFocus())
                                     .show();
                             break;
