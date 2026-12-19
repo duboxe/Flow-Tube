@@ -1076,30 +1076,47 @@ public final class MainActivity extends Activity {
     private void showDrawerChannels(boolean focusChannel){
         if(drawerChannels==null)return;
         drawerChannels.removeAllViews();
-        TextView heading=text("CANAIS DA CATEGORIA",14,0xff8deaff,true);
-        drawerChannels.addView(heading,lp(-1,45,3));
-        Button first=null;int count=0;
+        drawerChannels.addView(text("CANAIS DA CATEGORIA  •  EPG",14,CYAN,true),lp(-1,46,2));
+        Button first=null;
+        int count=0;
         for(List<Ch> group:channelGroups.values()){
             if(group.isEmpty())continue;
             Ch ch=group.get(0);
             if("favorites".equals(cat)){
-                boolean found=false;
-                for(Ch alt:group)if(favoriteIds.contains(String.valueOf(alt.id)))found=true;
-                if(!found)continue;
+                boolean favorite=false;
+                for(Ch source:group)if(favoriteIds.contains(String.valueOf(source.id)))favorite=true;
+                if(!favorite)continue;
             }else if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
-            Button option=button(ch.name,()->{
-                if(selectedChannel!=null&&selectedChannel.id==ch.id){
-                    removeDrawer();return;
-                }
+            Program fromShort=programs.get(ch.id);
+            List<Program> fromDaily=schedules.get(ch.id);
+            Program current=fromDaily==null?fromShort:currentProgram(fromDaily);
+            String status=current==null?"Sem programação":("No ar: "+current.title);
+            Button option=button(ch.name+"\n"+status,()->{
+                if(selectedChannel!=null&&selectedChannel.id==ch.id){removeDrawer();return;}
                 selectedChannel=ch;play(ch);removeDrawer();
             });
-            option.setTextSize(12);option.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
-            option.setPadding(px(7),0,px(3),0);option.setMaxLines(2);
-            drawerChannels.addView(option,lp(-1,50,2));
+            option.setTextSize(12);
+            option.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            option.setPadding(px(9),px(3),px(4),px(3));
+            option.setMaxLines(3);
+            option.setOnFocusChangeListener((v,focused)->{
+                option.setBackground(shape(focused?0xff154d5b:PANEL,focused?CYAN:0));
+                option.setElevation(focused?px(8):0);
+            });
+            drawerChannels.addView(option,lp(-1,63,2));
+            if(current==null&&count<30){
+                requestSchedule(ch,false,()->{
+                    if(option.getParent()==null)return;
+                    List<Program> listing=schedules.get(ch.id);
+                    Program now=currentProgram(listing);
+                    if(now==null)now=programs.get(ch.id);
+                    option.setText(ch.name+"\n"+(now==null?"Sem programação disponível":"No ar: "+now.title));
+                });
+            }
             if(first==null)first=option;
             if(++count>=150)break;
         }
-        if(count==0)drawerChannels.addView(text("Sem canais nessa categoria",13,Color.WHITE,false));
+        if(count==0)drawerChannels.addView(text("Sem canais nesta categoria",13,Color.WHITE,false));
         if(drawerChannelScroll!=null)drawerChannelScroll.scrollTo(0,0);
         if(focusChannel&&first!=null)first.requestFocus();
     }
@@ -1109,7 +1126,7 @@ public final class MainActivity extends Activity {
         if(layer!=null)layer.requestFocus();
     }
     private void leaveFullscreen(){
-        if(!full)return;removeDrawer();
+        if(!full)return;closeGuide();removeDrawer();
         if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);
         root.removeView(layer);layer=null;full=false;
         if(kidsMode){if(player!=null){player.release();player=null;}if(video!=null){video.setPlayer(null);video=null;}kidsScreen();}
@@ -1122,17 +1139,41 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
-            int k=e.getKeyCode();
-            if(k==KeyEvent.KEYCODE_DPAD_LEFT&&!drawer&&!kidsMode){openDrawer();return true;}
-            if(k==KeyEvent.KEYCODE_DPAD_RIGHT&&drawer){removeDrawer();return true;}
-            if(k==KeyEvent.KEYCODE_BACK){if(drawer)removeDrawer();else leaveFullscreen();return true;}
-            if(k==KeyEvent.KEYCODE_MENU&&!kidsMode){if(drawer)removeDrawer();else openDrawer();return true;}
+            int key=e.getKeyCode();
+            if(key==KeyEvent.KEYCODE_BACK){
+                if(epgOverlay)closeGuide();
+                else if(drawer)removeDrawer();
+                else leaveFullscreen();
+                return true;
+            }
+            if(!kidsMode){
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT&&!drawer){
+                    if(epgOverlay)closeGuide();
+                    openDrawer();return true;
+                }
+                if(key==KeyEvent.KEYCODE_DPAD_RIGHT){
+                    if(drawer){removeDrawer();return true;}
+                    showDailyGuide();return true;
+                }
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN&&!drawer){
+                    showNowAndNext();return true;
+                }
+                if(key==KeyEvent.KEYCODE_MENU){
+                    if(epgOverlay)closeGuide();
+                    else if(drawer)removeDrawer();
+                    else openDrawer();
+                    return true;
+                }
+            }
         }
         return super.dispatchKeyEvent(e);
     }
     @Override public void onBackPressed(){
-        if(full){if(drawer)removeDrawer();else leaveFullscreen();}
-        else confirmExit();
+        if(full){
+            if(epgOverlay)closeGuide();
+            else if(drawer)removeDrawer();
+            else leaveFullscreen();
+        }else confirmExit();
     }
     @Override protected void onStop(){if(player!=null)player.pause();super.onStop();}
     @Override protected void onDestroy(){
