@@ -6,9 +6,17 @@ android {
         applicationId 'br.com.duboxetv.flowtube'
         minSdk 24
         targetSdk 28 // Mantém comportamento compatível com várias Android TVs; revisar para publicação.
-        versionCode 3
-        versionName '0.3.0-dev'
+        versionCode 4
+        versionName '0.4.0-dev'
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+// ExoPlayer / Media3: vídeo direto HTTPS, HLS e DASH; não implementa Cobalt.
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.5.1'
+    implementation 'androidx.media3:media3-ui:1.5.1'
 }
