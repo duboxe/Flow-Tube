@@ -14,7 +14,7 @@ if [[ "${1:-}" == "--preflight" ]]; then
   echo "Flow Tube Cobalt native build preflight"
   echo "Operating system: $(uname -s)"
   echo "Work directory: $WORKDIR"
-  for tool in git python3 gclient gn autoninja java; do
+  for tool in git python3 gclient gn autoninja java gperf; do
     if command -v "$tool" >/dev/null 2>&1; then
       echo "OK: $tool"
     else
@@ -45,6 +45,12 @@ if [[ ! -s "$PROJECT_ROOT/Flow_Tube_icone_original.png" || ! -s "$PROJECT_ROOT/F
   exit 2
 fi
 python3 "$PROJECT_ROOT/cobalt/check-identity.py"
+
+if ! command -v gperf >/dev/null 2>&1; then
+  echo "ERROR: gperf is required by Chromium/Cobalt native builds." >&2
+  echo "Install it in Ubuntu with: sudo apt install -y gperf" >&2
+  exit 2
+fi
 
 mkdir -p "$WORKDIR"
 cd "$WORKDIR"
