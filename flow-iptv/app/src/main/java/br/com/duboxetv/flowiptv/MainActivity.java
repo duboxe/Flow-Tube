@@ -258,7 +258,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";kidsLoaded=false;kidsMode=false;programs.clear();tvScreen();
+                    cat="all";kidsLoaded=false;kidsMode=false;programs.clear();epgChecked.clear();tvScreen();
                 });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
@@ -543,6 +543,9 @@ public final class MainActivity extends Activity {
                 // D-pad focus remains on the item chosen by the user.
             });
             b.setTag("category:"+c.id);
+            b.setOnFocusChangeListener((v,focused)->v.setBackground(shape(
+                focused?0xff204e56:(c.id.equals(cat)?0xff184953:PANEL),
+                focused||c.id.equals(cat)?CYAN:0)));
             b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
             b.setPadding(px(8),0,px(3),0);
             b.setTextSize(12);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);
@@ -591,16 +594,22 @@ public final class MainActivity extends Activity {
             details.addView(text(group.size()>1?"↻ "+group.size()+" fontes":"AO VIVO",10,0xff60cfc4,false));
             header.addView(details,new LinearLayout.LayoutParams(0,-2,1));
             card.addView(header,new LinearLayout.LayoutParams(-1,0,1));
-            TextView name=text(ch.name,12,Color.WHITE,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
-            card.addView(name,new LinearLayout.LayoutParams(-1,0,1));
-            FrameLayout bar=new FrameLayout(this);bar.setBackground(shape(0xff344b5f,0));
-            View progress=new View(this);progress.setBackground(shape(0xff1996c4,0));
+            TextView name=text(ch.name,12,Color.WHITE,true);
+            name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(name,new LinearLayout.LayoutParams(-1,0,2));
+            TextView now=text("Consultando programação...",10,0xffb6c8d0,false);
+            now.setMaxLines(1);now.setEllipsize(TextUtils.TruncateAt.END);
+            card.addView(now,lp(-1,18,1));
+            FrameLayout bar=new FrameLayout(this);bar.setBackground(shape(0xff303235,0));
+            View progress=new View(this);progress.setBackground(shape(CYAN,0));
             bar.addView(progress,new FrameLayout.LayoutParams(0,px(4)));
             card.addView(bar,lp(-1,4,1));
             Program pinfo=programs.get(ch.id);
-            if(pinfo!=null)updateProgramBar(bar,progress,pinfo);
-            else queryProgram(ch,bar,progress);
-            GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.width=width;params.height=px(118);
+            if(pinfo!=null){now.setText("No ar: "+pinfo.title);updateProgramBar(bar,progress,pinfo);}
+            else if(epgChecked.contains(ch.id)){now.setText("Sem programação disponível");bar.setVisibility(View.INVISIBLE);}
+            else if(count<48)queryProgram(ch,bar,progress,now);
+            else {now.setText("Programação sob demanda");bar.setVisibility(View.INVISIBLE);}
+            GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.width=width;params.height=px(133);
             params.setMargins(px(4),px(4),px(4),px(4));grid.addView(card,params);
             if(++count>=160)break;
         }
@@ -657,57 +666,75 @@ public final class MainActivity extends Activity {
     }
     private void updateProgramBar(FrameLayout track,View bar,Program p){
         long now=System.currentTimeMillis()/1000L;
-        if(p.end<=p.start || now<p.start || now>p.end)return;
+        if(p.end<=p.start || now<p.start || now>=p.end){
+            track.setVisibility(View.INVISIBLE);return;
+        }
+        track.setVisibility(View.VISIBLE);
         track.post(()->{
             if(track.getParent()==null)return;
             int width=Math.max(1,track.getWidth());
-            float ratio=Math.max(0f,Math.min(1f,(now-p.start)/(float)(p.end-p.start)));
+            long current=System.currentTimeMillis()/1000L;
+            float ratio=Math.max(0f,Math.min(1f,(current-p.start)/(float)(p.end-p.start)));
             FrameLayout.LayoutParams size=(FrameLayout.LayoutParams)bar.getLayoutParams();
             size.width=Math.max(1,(int)(width*ratio));size.height=px(4);
             bar.setLayoutParams(size);
-            track.setContentDescription("Progresso: "+(int)(ratio*100)+"% • "+p.title);
+            track.setContentDescription("Programa: "+p.title+" • progresso "+(int)(ratio*100)+"%");
         });
     }
-    private void queryProgram(Ch ch,FrameLayout track,View fill){
-        if(epgPending.contains(ch.id)||programs.containsKey(ch.id))return;
-        if(epgPending.size()>18)return;
+    private void queryProgram(Ch ch,FrameLayout track,View fill,TextView nowLabel){
+        if(epgPending.contains(ch.id)||epgChecked.contains(ch.id)||programs.containsKey(ch.id))return;
         epgPending.add(ch.id);
         executor.execute(()->{
-            Program program=null;
+            Program found=null;
             try{
                 Uri uri=Uri.parse(api("get_short_epg")).buildUpon()
                     .appendQueryParameter("stream_id",String.valueOf(ch.id))
-                    .appendQueryParameter("limit","1").build();
+                    .appendQueryParameter("limit","6").build();
                 JSONObject result=new JSONObject(request(uri.toString()));
-                JSONArray list=result.optJSONArray("epg_listings");
-                if(list!=null && list.length()>0){
-                    JSONObject item=list.optJSONObject(0);
-                    if(item!=null){
-                        long start=item.optLong("start_timestamp",0);
-                        long end=item.optLong("stop_timestamp",0);
-                        if(end==0)end=item.optLong("end_timestamp",0);
-                        if(start==0)start=parseEpgTime(item.optString("start"));
-                        if(end==0)end=parseEpgTime(item.optString("end"));
-                        if(start>0 && end>start){
-                            String title=item.optString("title","");
-                            try{title=new String(Base64.decode(title,Base64.DEFAULT),StandardCharsets.UTF_8);}catch(Exception ignored){}
-                            program=new Program(start,end,title);
+                JSONArray items=result.optJSONArray("epg_listings");
+                if(items==null)items=result.optJSONArray("epg");
+                long time=System.currentTimeMillis()/1000L;
+                if(items!=null)for(int i=0;i<items.length();i++){
+                    JSONObject item=items.optJSONObject(i);if(item==null)continue;
+                    long start=epoch(item.optString("start_timestamp","0"));
+                    long end=epoch(item.optString("stop_timestamp","0"));
+                    if(end==0)end=epoch(item.optString("end_timestamp","0"));
+                    if(start==0)start=parseEpgTime(item.optString("start"));
+                    if(end==0)end=parseEpgTime(item.optString("end"));
+                    if(start<=0||end<=start)continue;
+                    if(start<=time && time<end){
+                        String title=item.optString("title","");
+                        if(item.optString("title_is_base64","1").equals("1")){
+                            try{
+                                byte[] decoded=Base64.decode(title,Base64.DEFAULT);
+                                String t=new String(decoded,StandardCharsets.UTF_8);
+                                if(!t.contains("\uFFFD")&&!t.isEmpty())title=t;
+                            }catch(Exception ignored){}
                         }
+                        found=new Program(start,end,title.isEmpty()?"Sem título":title);
+                        break;
                     }
                 }
             }catch(Exception ignored){}
-            Program found=program;
+            Program result=found;
             runOnUiThread(()->{
                 epgPending.remove(ch.id);
-                if(found!=null){
-                    programs.put(ch.id,found);
-                    if(track.getParent()!=null)updateProgramBar(track,fill,found);
+                epgChecked.add(ch.id);
+                if(result!=null)programs.put(ch.id,result);
+                if(track.getParent()==null)return;
+                if(result!=null){
+                    nowLabel.setText("No ar: "+result.title);
+                    updateProgramBar(track,fill,result);
                 }else{
-                    // No EPG data: no fake program progress.
+                    nowLabel.setText("Sem programação disponível");
                     track.setVisibility(View.INVISIBLE);
                 }
             });
         });
+    }
+    private long epoch(String raw){
+        try{long value=Long.parseLong(raw.trim());return value>100000000000L?value/1000:value;}
+        catch(Exception ex){return 0;}
     }
     private long parseEpgTime(String text){
         if(text==null||text.isEmpty())return 0;
@@ -916,7 +943,7 @@ public final class MainActivity extends Activity {
     private void logout(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}user="";pass="";
-        cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;cat="all";loginScreen();
+        cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
