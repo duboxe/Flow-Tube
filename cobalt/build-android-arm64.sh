@@ -38,6 +38,14 @@ if ! command -v gclient >/dev/null || ! command -v autoninja >/dev/null || ! com
   exit 2
 fi
 
+# Fail fast on missing branding instead of wasting another long source download.
+if [[ ! -s "$PROJECT_ROOT/Flow_Tube_icone_original.png" || ! -s "$PROJECT_ROOT/Flow_Tube_banner_original.png" ]]; then
+  echo "ERROR: Flow Tube images missing from $PROJECT_ROOT" >&2
+  echo 'Check: ls -lh Flow_Tube_*png' >&2
+  exit 2
+fi
+python3 "$PROJECT_ROOT/cobalt/check-identity.py"
+
 mkdir -p "$WORKDIR"
 cd "$WORKDIR"
 if [ ! -f .gclient ]; then
@@ -47,6 +55,17 @@ fi
 gclient sync --revision "src@$COBALT_REF" --nohooks --shallow --no-history --force
 gclient runhooks
 cd "$WORKDIR/src"
+# A partially recovered checkout may have source files but no git metadata.
+# Do not package such a tree or silently report success.
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "ERROR: Cobalt checkout lacks Git metadata; sync did not produce a valid source tree." >&2
+  echo "Inspect $WORKDIR/_bad_scm before retrying sync. Do NOT delete it blindly." >&2
+  exit 2
+fi
+if ! git log -1 --format=%H >/dev/null 2>&1; then
+  echo "ERROR: Cobalt checkout has no valid Git HEAD after sync." >&2
+  exit 2
+fi
 
 # Minimal identity override for a separate experiment package.
 # Launcher assets and updater behavior still require review and integration.
@@ -69,13 +88,17 @@ p.write_text(s.replace(old, new))
 PY
 
 # Apply Flow Tube branding to Cobalt's native Android resources.
-# These images are owned by the Flow Tube project, not TizenTube.
+# Always verify assets BEFORE downloading gigabytes of Cobalt dependencies.
 ICON="$PROJECT_ROOT/Flow_Tube_icone_original.png"
 BANNER="$PROJECT_ROOT/Flow_Tube_banner_original.png"
-if [[ ! -s "$ICON" || ! -s "$BANNER" ]]; then
-  echo "ERROR: missing Flow Tube icon or banner in project checkout." >&2
-  exit 2
-fi
+for file in "$ICON" "$BANNER"; do
+  if [[ ! -s "$file" ]]; then
+    echo "ERROR: missing Flow Tube branding asset: $file" >&2
+    echo "Restore it with: git -C \"$PROJECT_ROOT\" restore -- \"$(basename "$file")\"" >&2
+    exit 2
+  fi
+done
+python3 "$PROJECT_ROOT/cobalt/check-identity.py"
 for mipmap in hdpi mdpi xhdpi xxhdpi; do
   dst="cobalt/shell/android/java/res/mipmap-${mipmap}/ic_app.png"
   if [[ -f "$dst" ]]; then cp "$ICON" "$dst"; fi
