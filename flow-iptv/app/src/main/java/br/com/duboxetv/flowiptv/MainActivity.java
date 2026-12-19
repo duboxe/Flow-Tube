@@ -48,6 +48,8 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.common.VideoSize;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -72,6 +74,8 @@ public final class MainActivity extends Activity {
     private final Map<Integer,List<Program>> schedules=new LinkedHashMap<>();
     private final Set<Integer> schedulePending=new HashSet<>();
     private boolean epgOverlay=false;
+    private TextView heroLive,heroEpg,heroResolution;
+    private boolean drawerChannelFocused=false;
     private final Set<Integer> epgPending=new HashSet<>();
     private final Set<Integer> epgChecked=new HashSet<>();
     private final List<Vod> kidsContent=new ArrayList<>();
@@ -505,7 +509,7 @@ public final class MainActivity extends Activity {
         LinearLayout center=col();center.setPadding(px(18),0,0,0);
         body.addView(center,new LinearLayout.LayoutParams(0,-1,1));
         heroContainer=new FrameLayout(this);heroContainer.setBackground(shape(0xff0b0b0b,0xff303030));
-        center.addView(heroContainer,new LinearLayout.LayoutParams(-1,0,5));
+        center.addView(heroContainer,new LinearLayout.LayoutParams(-1,0,7));
         preview=new FrameLayout(this);heroContainer.addView(preview,new FrameLayout.LayoutParams(-1,-1));
         TextView placeholder=text("▶ FLOW IPTV PRO\nSELECIONE UM CANAL PARA ASSISTIR",23,0xffbbd5e9,true);
         placeholder.setGravity(Gravity.CENTER);
@@ -516,10 +520,29 @@ public final class MainActivity extends Activity {
         playbackStatus.setBackground(shape(0xce101f29,0));
         FrameLayout.LayoutParams statusParams=new FrameLayout.LayoutParams(-2,px(37),Gravity.BOTTOM|Gravity.LEFT);
         statusParams.setMargins(px(10),0,0,px(12));heroContainer.addView(playbackStatus,statusParams);
+        LinearLayout heroInfo=row();
+        heroInfo.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams heroInfoParams=new FrameLayout.LayoutParams(-1,px(46),Gravity.TOP);
+        heroInfoParams.setMargins(px(10),px(9),px(10),0);
+        heroContainer.addView(heroInfo,heroInfoParams);
+        heroLive=text("● AO VIVO",13,Color.WHITE,true);
+        heroLive.setBackground(shape(0xffd02731,0));
+        heroLive.setPadding(px(9),px(3),px(9),px(3));
+        heroInfo.addView(heroLive,lp(94,33,2));
+        heroResolution=text("—",11,Color.WHITE,true);
+        heroResolution.setBackground(shape(0xd0131b21,0));
+        heroResolution.setGravity(Gravity.CENTER);
+        heroInfo.addView(heroResolution,lp(118,33,2));
+        heroEpg=text("EPG • aguarde",12,0xfff4f4f4,false);
+        heroEpg.setSingleLine(true);
+        heroEpg.setEllipsize(TextUtils.TruncateAt.END);
+        heroEpg.setBackground(shape(0xe00c1318,0));
+        heroEpg.setPadding(px(9),px(3),px(9),px(3));
+        heroInfo.addView(heroEpg,new LinearLayout.LayoutParams(0,px(33),1));
         subtitle=text("CANAIS EM DESTAQUE  •  TV AO VIVO",17,0xffe3eef7,true);
         center.addView(subtitle,lp(-1,38,0));
         ScrollView channelScroll=new ScrollView(this);channelScroll.setFillViewport(false);
-        center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,5));
+        center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,4));
         channelList=col();channelScroll.addView(channelList);
         footer=text("AO VIVO  •  PROGRAMAÇÃO: SOMENTE QUANDO DISPONÍVEL  •  ← CATEGORIAS  •  OK SELECIONAR",11,0xffaabed2,false);
         footer.setBackgroundColor(0xff101113);
@@ -939,8 +962,22 @@ public final class MainActivity extends Activity {
             }
         }
         attemptIndex=0;lastPlaybackError="";
-        if(subtitle!=null)subtitle.setText("▶ "+ch.name+"   •   OK para tela cheia");
+        if(subtitle!=null)subtitle.setText("▶ "+ch.name+"   •   OK novamente para tela cheia");
+        if(heroResolution!=null)heroResolution.setText("—");
+        if(heroEpg!=null)heroEpg.setText("EPG • carregando");
+        updateHeroEpg(ch);
+        requestSchedule(ch,false,()->{
+            if(playingChannel==ch&&heroEpg!=null)updateHeroEpg(ch);
+        });
         startAttempt();
+    }
+    private void updateHeroEpg(Ch ch){
+        if(heroEpg==null||ch==null)return;
+        List<Program> list=schedules.get(ch.id);
+        Program p=currentProgram(list);
+        if(p==null)p=programs.get(ch.id);
+        if(p==null)heroEpg.setText("EPG não disponível");
+        else heroEpg.setText("NO AR  "+hhmm(p.start)+"–"+hhmm(p.end)+"  "+p.title);
     }
     private void startAttempt(){
         if(attemptIndex>=attempts.size()){
@@ -978,6 +1015,11 @@ public final class MainActivity extends Activity {
                     handler.postDelayed(playbackDeadline,18000);
                 }
             }
+            @Override public void onVideoSizeChanged(VideoSize size){
+                if(generation!=playGeneration)return;
+                if(heroResolution!=null && size.width>0 && size.height>0)
+                    heroResolution.setText(size.width+"×"+size.height);
+            }
             @Override public void onPlayerError(PlaybackException error){
                 if(generation!=playGeneration)return;
                 lastPlaybackError=error.getErrorCodeName();
@@ -987,9 +1029,11 @@ public final class MainActivity extends Activity {
         if(video==null){
             video=new PlayerView(this);video.setUseController(false);
             video.setControllerAutoShow(false);
+            video.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
             video.setFocusable(true);video.setOnClickListener(v->enterFullscreen());
         }
         video.setPlayer(player);
+        video.setResizeMode(full?AspectRatioFrameLayout.RESIZE_MODE_FIT:AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         if(full&&layer!=null){
             ViewGroup parent=(ViewGroup)video.getParent();
             if(parent!=null)parent.removeView(video);
@@ -1036,12 +1080,13 @@ public final class MainActivity extends Activity {
         layer=new FrameLayout(this);layer.setBackgroundColor(Color.BLACK);
         root.addView(layer,new FrameLayout.LayoutParams(-1,-1));
         if(video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);
+        video.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
         layer.addView(video,new FrameLayout.LayoutParams(-1,-1));
         layer.setFocusableInTouchMode(true);layer.requestFocus();
     }
     private void openDrawer(){
         if(!full||drawer||kidsMode)return;
-        drawer=true;
+        drawer=true;drawerChannelFocused=false;
         LinearLayout panels=row();panels.setTag("drawer");
         panels.setBackground(shape(0xd7091420,CYAN));
         FrameLayout.LayoutParams whole=new FrameLayout.LayoutParams(px(480),-1,Gravity.LEFT);
@@ -1060,8 +1105,9 @@ public final class MainActivity extends Activity {
             Button option=button(item.name,()->{
                 cat=item.id;
                 renderCats();renderChannels();
-                showDrawerChannels(true);
+                showDrawerChannels(true);drawerChannelFocused=true;
             });
+            option.setTag("category:"+item.id);
             option.setTextSize(12);option.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
             option.setPadding(px(8),0,px(2),0);
             option.setSingleLine(true);option.setEllipsize(TextUtils.TruncateAt.END);
@@ -1122,7 +1168,7 @@ public final class MainActivity extends Activity {
     }
     private void removeDrawer(){
         if(layer!=null){View v=layer.findViewWithTag("drawer");if(v!=null)layer.removeView(v);}
-        drawer=false;drawerChannels=null;drawerCats=null;drawerChannelScroll=null;
+        drawer=false;drawerChannelFocused=false;drawerChannels=null;drawerCats=null;drawerChannelScroll=null;
         if(layer!=null)layer.requestFocus();
     }
     private void leaveFullscreen(){
@@ -1130,7 +1176,7 @@ public final class MainActivity extends Activity {
         if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);
         root.removeView(layer);layer=null;full=false;
         if(kidsMode){if(player!=null){player.release();player=null;}if(video!=null){video.setPlayer(null);video=null;}kidsScreen();}
-        else{if(video!=null)preview.addView(video,new FrameLayout.LayoutParams(-1,-1));preview.requestFocus();}
+        else{if(video!=null){video.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);preview.addView(video,new FrameLayout.LayoutParams(-1,-1));}preview.requestFocus();}
     }
     private void logout(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
@@ -1138,7 +1184,7 @@ public final class MainActivity extends Activity {
         cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();schedules.clear();schedulePending.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
-        if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
+        if(full && e.getAction()==KeyEvent.ACTION_DOWN){
             int key=e.getKeyCode();
             if(key==KeyEvent.KEYCODE_BACK){
                 if(epgOverlay)closeGuide();
@@ -1147,17 +1193,34 @@ public final class MainActivity extends Activity {
                 return true;
             }
             if(!kidsMode){
-                if(key==KeyEvent.KEYCODE_DPAD_LEFT&&!drawer){
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT){
                     if(epgOverlay)closeGuide();
-                    openDrawer();return true;
+                    if(!drawer){openDrawer();return true;}
+                    if(drawerChannelFocused){
+                        drawerChannelFocused=false;
+                        if(drawerCats!=null){
+                            for(int i=0;i<drawerCats.getChildCount();i++){
+                                View v=drawerCats.getChildAt(i);
+                                if(("category:"+cat).equals(v.getTag())){v.requestFocus();break;}
+                            }
+                        }
+                        return true;
+                    }
                 }
                 if(key==KeyEvent.KEYCODE_DPAD_RIGHT){
-                    if(drawer){removeDrawer();return true;}
+                    if(drawer){
+                        drawerChannelFocused=true;
+                        if(drawerChannels!=null){
+                            for(int i=0;i<drawerChannels.getChildCount();i++){
+                                View v=drawerChannels.getChildAt(i);
+                                if(v.isFocusable()&&v.isEnabled()){v.requestFocus();break;}
+                            }
+                        }
+                        return true;
+                    }
                     showDailyGuide();return true;
                 }
-                if(key==KeyEvent.KEYCODE_DPAD_DOWN&&!drawer){
-                    showNowAndNext();return true;
-                }
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN&&!drawer){showNowAndNext();return true;}
                 if(key==KeyEvent.KEYCODE_MENU){
                     if(epgOverlay)closeGuide();
                     else if(drawer)removeDrawer();
