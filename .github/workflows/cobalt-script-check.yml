@@ -1,0 +1,22 @@
+name: Validate Flow Tube Cobalt experiment
+
+on:
+  pull_request:
+    paths:
+      - 'cobalt/**'
+      - '.github/workflows/cobalt-script-check.yml'
+  workflow_dispatch:
+
+jobs:
+  validate-shell:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check Cobalt build script
+        run: |
+          bash -n cobalt/build-android-arm64.sh
+          bash -n cobalt/bootstrap-depot-tools.sh
+      - name: Print required toolchain preflight
+        run: bash cobalt/build-android-arm64.sh --preflight
