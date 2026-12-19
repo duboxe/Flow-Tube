@@ -1,0 +1,41 @@
+name: Flow Tube Cobalt native ARM64 build
+
+# Native Cobalt/Chromium compilation needs a Linux runner provisioned with
+# depot_tools, Android toolchains and large disk/RAM. This is separate from
+# the lightweight WebView/Gradle APK. No automatic build on commits.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cobalt-arm64:
+    runs-on: [self-hosted, linux, x64, cobalt-builder]
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Flow Tube assets and build recipe
+        uses: actions/checkout@v4
+
+      - name: Validate build script
+        run: bash -n cobalt/build-android-arm64.sh
+
+      - name: Check native prerequisites
+        run: |
+          command -v gclient
+          command -v gn
+          command -v autoninja
+          command -v curl
+          command -v python3
+          java -version
+          df -h "$HOME"
+
+      - name: Build native Flow Tube Cobalt APK
+        run: bash cobalt/build-android-arm64.sh
+
+      - name: Publish experimental Cobalt APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Flow-Tube-Cobalt-native-EXPERIMENTAL
+          path: cobalt-experimental-output/*.apk
+          if-no-files-found: error
