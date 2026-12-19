@@ -5,6 +5,8 @@ set -euo pipefail
 
 COBALT_REF="5207ad9d43b575d5f7f8aa5ff3642b4345810d0d"
 WORKDIR="$HOME/flow-tube-cobalt-native"
+# Lower concurrency to reduce out-of-memory failures on consumer WSL machines.
+COBALT_JOBS="${FLOW_COBALT_JOBS:-2}"
 PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUTPUT_DIR="$PROJECT_ROOT/cobalt-experimental-output"
 
@@ -20,6 +22,8 @@ if [[ "${1:-}" == "--preflight" ]]; then
     fi
   done
   df -h "$HOME" | tail -n 1
+  echo "Parallel build jobs: $COBALT_JOBS (override with FLOW_COBALT_JOBS)."
+  echo "IMPORTANT: df shows Linux virtual filesystem, not necessarily Windows physical free space."
   echo "Cobalt native builds require large amounts of disk/RAM and may need compatible Linux toolchains."
   exit 0
 fi
@@ -81,7 +85,7 @@ cp "$BANNER" cobalt/shell/android/java/res/drawable-xhdpi/app_banner.png
 cp "$ICON" cobalt/android/apk/app/src/app/assets/web/cobalt_logo_1024.png
 
 cobalt/build/gn.py -p android-arm64 -C qa --no-rbe
-autoninja -C out/android-arm64_qa cobalt/android:cobalt_apk
+autoninja -j "$COBALT_JOBS" -C out/android-arm64_qa cobalt/android:cobalt_apk
 
 mkdir -p "$OUTPUT_DIR"
 find out/android-arm64_qa -type f -name '*.apk' -path '*/apks/*' \
