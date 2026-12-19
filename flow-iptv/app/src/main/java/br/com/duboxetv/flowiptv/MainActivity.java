@@ -63,13 +63,14 @@ import java.util.concurrent.Executors;
 @UnstableApi
 public final class MainActivity extends Activity {
     private static final String DNS="http://claroplus.xyz";
-    private static final int BACK=0xff091421, PANEL=0xff1b293b, CYAN=0xff00c6ff;
+    private static final int BACK=0xff050607, PANEL=0xff161719, CYAN=0xff00c6ff;
     private final ExecutorService executor=Executors.newFixedThreadPool(3);
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Map<String,Bitmap> icons=new LinkedHashMap<>();
     private final Map<String,List<Ch>> channelGroups=new LinkedHashMap<>();
     private final Map<Integer,Program> programs=new LinkedHashMap<>();
     private final Set<Integer> epgPending=new HashSet<>();
+    private final Set<Integer> epgChecked=new HashSet<>();
     private final List<Vod> kidsContent=new ArrayList<>();
     private final List<Cat> kidsCategories=new ArrayList<>();
     private String currentKidCategory="all";
@@ -331,7 +332,7 @@ public final class MainActivity extends Activity {
         page.addView(top,lp(-1,65,0));
         LinearLayout brand=col();brand.addView(text("✦ FLOW IPTV",19,0xff46dbdf,true));
         brand.addView(text("Dev. Du Boxe TV",11,0xffb9c9e5,false));
-        top.addView(brand,lp(155,-1,0));
+        top.addView(brand,lp(132,-1,0));
         TextView badge=text("★ KIDS",13,0xffffdc55,true);
         badge.setGravity(Gravity.CENTER);badge.setBackground(shape(0xff403019,0xffffce3c));
         top.addView(badge,lp(69,37,2));
@@ -343,7 +344,7 @@ public final class MainActivity extends Activity {
                 else if(pos==4)kidsScreen();
                 else dialog("Aba "+names[pos]+" em desenvolvimento.");
             });
-            b.setTextSize(11);b.setSingleLine(true);
+            b.setTextSize(10);b.setSingleLine(true);
             if(i==4)b.setBackground(shape(0xff775b19,0xffffe14b));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(44),1);
             p.setMargins(px(1),0,px(1),0);top.addView(b,p);
@@ -461,17 +462,17 @@ public final class MainActivity extends Activity {
         root.removeAllViews();full=false;drawer=false;
         LinearLayout page=col();page.setBackgroundColor(BACK);
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();top.setBackgroundColor(0xff1b2839);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(5),px(3),px(5),px(3));page.addView(top,lp(-1,65,0));
+        LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
         LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.addView(text("◆ FLOW IPTV",19,CYAN,true));
-        brand.addView(text("PRO • Dev. Du Boxe TV",10,0xffc3d2e2,false));
+        brand.addView(text("◆ FLOW IPTV",15,CYAN,true));
+        brand.addView(text("Dev. Du Boxe TV",9,0xffd3d3d3,false));
         top.addView(brand,lp(155,-1,0));
         TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
         connection.setBackground(shape(0xff183e39,0xff286e5c));
         connection.setGravity(Gravity.CENTER);
-        top.addView(connection,lp(79,33,1));
-        String[] tabs={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};
+        top.addView(connection,lp(72,30,1));
+        String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
         for(int i=0;i<tabs.length;i++){
             final int idx=i;
             Button b=button(tabs[i],()->{
@@ -481,26 +482,26 @@ public final class MainActivity extends Activity {
             });
             b.setTextSize(11);b.setSingleLine(true);
             if(i==0)b.setBackground(shape(0xff225a70,CYAN));
-            LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(48),1);
+            LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(39),1);
             t.setMargins(px(1),px(3),px(1),px(3));top.addView(b,t);
         }
-        top.addView(button("⌕",this::searchChannels),lp(33,44,1));
-        top.addView(button("⚙",()->dialog("Reprodução: MPEG-TS, HLS e fontes alternativas do mesmo canal.")),lp(33,44,1));
-        top.addView(button("SAIR",this::confirmExit),lp(50,44,1));
+        top.addView(button("⌕",this::searchChannels),lp(29,37,1));
+        top.addView(button("⚙",()->dialog("Media3 ativo. Fallback: duas rodadas, TS/HLS e fontes do mesmo canal.")),lp(29,37,1));
+        top.addView(button("SAIR",this::confirmExit),lp(44,37,1));
 
         LinearLayout body=row();body.setPadding(px(15),px(10),px(15),px(7));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         kidsMode=false;currentSection=0;
         ScrollView categoryScroll=new ScrollView(this);
         categoryScroll.setFillViewport(false);
-        categoryScroll.setBackground(shape(0xff1a293b,0xff374b5c));
+        categoryScroll.setBackground(shape(0xff111214,0xff33383c));
         body.addView(categoryScroll,new LinearLayout.LayoutParams(px(215),-1));
         catList=col();catList.setPadding(px(8),px(9),px(8),px(8));
         categoryScroll.addView(catList);
 
         LinearLayout center=col();center.setPadding(px(18),0,0,0);
         body.addView(center,new LinearLayout.LayoutParams(0,-1,1));
-        heroContainer=new FrameLayout(this);heroContainer.setBackground(shape(0xff0d1b27,0xff32495b));
+        heroContainer=new FrameLayout(this);heroContainer.setBackground(shape(0xff0b0b0b,0xff303030));
         center.addView(heroContainer,new LinearLayout.LayoutParams(-1,0,5));
         preview=new FrameLayout(this);heroContainer.addView(preview,new FrameLayout.LayoutParams(-1,-1));
         TextView placeholder=text("▶ FLOW IPTV PRO\nSELECIONE UM CANAL PARA ASSISTIR",23,0xffbbd5e9,true);
@@ -518,31 +519,43 @@ public final class MainActivity extends Activity {
         center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,5));
         channelList=col();channelScroll.addView(channelList);
         footer=text("AO VIVO  •  PROGRAMAÇÃO: SOMENTE QUANDO DISPONÍVEL  •  ← CATEGORIAS  •  OK SELECIONAR",11,0xffaabed2,false);
-        footer.setBackgroundColor(0xff1b2839);
+        footer.setBackgroundColor(0xff101113);
         footer.setPadding(px(22),px(6),px(10),px(6));page.addView(footer,lp(-1,34,0));
         renderCats();renderChannels();
     }
     private void renderCats(){
         catList.removeAllViews();
-        catList.addView(text("CATEGORIAS",15,0xffe5f4ff,true),lp(-1,40,2));
-        Button active=null;
+        catList.addView(text("CATEGORIAS",14,0xfff4f4f4,true),lp(-1,37,2));
         for(Cat c:cats){
             String decorated=c.name;
             if(!decorated.startsWith("★")&&!decorated.startsWith("▣")){
                 String upper=decorated.toUpperCase(Locale.ROOT);
-                String prefix=upper.contains("ESPORTE")||upper.contains("FUTEBOL")?"⚽  ":
-                    upper.contains("INFANTIL")||upper.contains("KIDS")?"★  ":
-                    upper.contains("FILME")||upper.contains("SERIE")?"▤  ":"▣  ";
+                String prefix=upper.contains("ESPORTE")||upper.contains("FUTEBOL")?"⚽ ":
+                    upper.contains("INFANTIL")||upper.contains("KIDS")?"⭐ ":
+                    upper.contains("FILME")||upper.contains("SERIE")?"🎬 ":"▣ ";
                 decorated=prefix+decorated;
             }
             Button b=button(decorated,()->{
-                cat=c.id;renderCats();renderChannels();
+                cat=c.id;
+                updateCategorySelection();
+                renderChannels();
+                // Never destroy/recreate the focused category button on selection.
+                // D-pad focus remains on the item chosen by the user.
             });
-            if(c.id.equals(cat)){b.setBackground(shape(0xff255974,CYAN));active=b;}
+            b.setTag("category:"+c.id);
             b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
-            b.setPadding(px(9),0,px(3),0);
+            b.setPadding(px(8),0,px(3),0);
             b.setTextSize(12);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);
             catList.addView(b,lp(-1,45,2));
+        }
+        updateCategorySelection();
+    }
+    private void updateCategorySelection(){
+        for(int i=0;i<catList.getChildCount();i++){
+            View v=catList.getChildAt(i);
+            if(!(v instanceof Button))continue;
+            boolean selected=("category:"+cat).equals(v.getTag());
+            v.setBackground(shape(selected?0xff184953:PANEL,selected?CYAN:0));
         }
     }
     private void renderChannels(){
@@ -561,9 +574,9 @@ public final class MainActivity extends Activity {
                 if(!isFavorite)continue;
             }else if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
             LinearLayout card=col();card.setPadding(px(7),px(7),px(7),px(7));
-            card.setBackground(shape(PANEL,0xff3a4a5e));card.setFocusable(true);card.setClickable(true);
+            card.setBackground(shape(PANEL,0xff313438));card.setFocusable(true);card.setClickable(true);
             card.setOnFocusChangeListener((v,focused)->{
-                card.setBackground(shape(focused?0xff265069:PANEL,focused?CYAN:0xff3a4a5e));
+                card.setBackground(shape(focused?0xff23434b:PANEL,focused?CYAN:0xff313438));
                 card.setScaleX(focused?1.025f:1f);card.setScaleY(focused?1.025f:1f);
             });
             card.setOnClickListener(v->{if(selectedChannel!=null && selectedChannel.id==ch.id && player!=null){enterFullscreen();}else{selectedChannel=ch;play(ch);}});
@@ -799,10 +812,8 @@ public final class MainActivity extends Activity {
         player.play();
     }
     private void addFullscreenButton(){
-        if(preview==null||full)return;
-        Button maximize=button("⛶ TELA CHEIA",this::enterFullscreen);
-        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(px(150),px(46),Gravity.TOP|Gravity.RIGHT);
-        p.setMargins(px(8),px(8),px(12),px(8));preview.addView(maximize,p);
+        // Fullscreen is entered by pressing OK on the selected channel again,
+        // or by selecting the video itself. No overlay button covering the image.
     }
     private void toggleFavorite(Ch ch){
         String id=String.valueOf(ch.id);
