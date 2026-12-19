@@ -992,8 +992,8 @@ public final class MainActivity extends Activity {
         if(player!=null){player.release();player=null;}
         DefaultHttpDataSource.Factory httpSource=new DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(12000)
-            .setReadTimeoutMs(15000);
+            .setConnectTimeoutMs(10000)
+            .setReadTimeoutMs(12000);
         player=new ExoPlayer.Builder(this)
             .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this,httpSource)))
             .build();
@@ -1003,16 +1003,16 @@ public final class MainActivity extends Activity {
                 if(generation!=playGeneration)return;
                 if(state==Player.STATE_READY){
                     if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
-                    if(playbackStatus!=null)playbackStatus.setText("AO VIVO  •  "+a.channel.name);
+                    if(playbackStatus!=null)playbackStatus.setText("AO VIVO  •  "+a.channel.name+(attemptIndex>1?"  •  fonte recuperada":""));
                 } else if(state==Player.STATE_BUFFERING){
                     if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
                     playbackDeadline=()->{
                         if(generation==playGeneration&&playing.getPlaybackState()==Player.STATE_BUFFERING){
-                            lastPlaybackError="Buffer demorou mais de 18 segundos";
+                            lastPlaybackError="Buffer excedeu 12 segundos";
                             startAttempt();
                         }
                     };
-                    handler.postDelayed(playbackDeadline,18000);
+                    handler.postDelayed(playbackDeadline,12000);
                 }
             }
             @Override public void onVideoSizeChanged(VideoSize size){
@@ -1045,7 +1045,9 @@ public final class MainActivity extends Activity {
             preview.addView(video,new FrameLayout.LayoutParams(-1,-1));
             addFullscreenButton();
         }
-        if(playbackStatus!=null)playbackStatus.setText("Conectando • "+a.channel.name+" • "+a.format+" ("+attemptIndex+"/"+attempts.size()+")");
+        if(playbackStatus!=null)playbackStatus.setText(
+            (attemptIndex==1?"CONECTANDO":"FALLBACK AUTOMÁTICO")+" • "+a.channel.name+
+            " • "+a.format.toUpperCase(Locale.ROOT)+" • tentativa "+attemptIndex+"/"+attempts.size());
         String url=a.direct!=null?a.direct:(DNS+"/live/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+a.channel.id+"."+a.format);
         MediaItem.Builder item=new MediaItem.Builder().setUri(url);
         // An HLS manifest is NOT equivalent to a raw MPEG-TS stream.
