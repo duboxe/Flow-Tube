@@ -20,6 +20,9 @@ jobs:
       - name: Validate build script
         run: bash -n cobalt/build-android-arm64.sh
 
+      - name: Validate native branding PNG files
+        run: python3 cobalt/check-identity.py
+
       - name: Check native prerequisites
         run: |
           command -v gclient
