@@ -6,8 +6,8 @@ android {
         applicationId 'br.com.duboxetv.flowtube'
         minSdk 24
         targetSdk 28 // Mantém comportamento compatível com várias Android TVs; revisar para publicação.
-        versionCode 2
-        versionName '0.2.0-dev'
+        versionCode 3
+        versionName '0.3.0-dev'
     }
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

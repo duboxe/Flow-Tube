@@ -1,9 +1,11 @@
 package br.com.duboxetv.flowtube;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
@@ -157,6 +159,53 @@ public class MainActivity extends Activity {
             browser.loadUrl(HOME);
         });
         retry.requestFocus();
+    }
+
+    // Menu nativo Flow Tube para controle remoto (sem depender de código TizenTube).
+    // MENU/INFO abrem opções acessíveis pelas setas e botão OK.
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN &&
+                (event.getKeyCode() == KeyEvent.KEYCODE_MENU ||
+                 event.getKeyCode() == KeyEvent.KEYCODE_INFO)) {
+            if (event.getRepeatCount() == 0) showQuickMenu();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void showQuickMenu() {
+        String[] options = {"Início do YouTube", "Recarregar página", "Sobre o Flow Tube", "Sair"};
+        new AlertDialog.Builder(this)
+                .setTitle("Flow Tube • Dev. Du Boxe TV")
+                .setItems(options, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            if (customView != null) onBackPressed();
+                            clearError();
+                            browser.loadUrl(HOME);
+                            browser.requestFocus();
+                            break;
+                        case 1:
+                            if (customView != null) onBackPressed();
+                            clearError();
+                            browser.reload();
+                            browser.requestFocus();
+                            break;
+                        case 2:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Flow Tube")
+                                    .setMessage("Versão 0.3.0 de teste\nDev. Du Boxe TV\n\nAplicativo Android TV independente, baseado em WebView. Não possui atualizador automático. A disponibilidade de vídeos e login depende do YouTube e do WebView instalado.")
+                                    .setPositiveButton("Fechar", (d, w) -> browser.requestFocus())
+                                    .show();
+                            break;
+                        case 3:
+                            finish();
+                            break;
+                        default: break;
+                    }
+                })
+                .setNegativeButton("Cancelar", (dialog, which) -> browser.requestFocus())
+                .show();
     }
 
     @Override public void onBackPressed() {
