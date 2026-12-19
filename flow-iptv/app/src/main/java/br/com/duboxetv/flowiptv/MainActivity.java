@@ -233,57 +233,178 @@ public final class MainActivity extends Activity {
     }
     private void tvScreen(){
         root.removeAllViews();full=false;drawer=false;
-        LinearLayout page=col();page.setBackgroundColor(BACK);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();top.setBackgroundColor(0xff1b2a3b);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(10),px(3),px(10),px(3));page.addView(top,lp(-1,75,0));
-        top.addView(text("FLOW IPTV",23,CYAN,true),lp(180,-1,3));
-        String[] tabs={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};
+        LinearLayout page=col();page.setBackgroundColor(BACK);
+        root.addView(page,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout top=row();top.setBackgroundColor(0xff1b2839);top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(px(16),px(4),px(14),px(4));page.addView(top,lp(-1,78,0));
+        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.addView(text("◆ FLOW IPTV",24,CYAN,true));
+        brand.addView(text("   PRO   •   Dev. Du Boxe TV",12,0xffc3d2e2,false));
+        top.addView(brand,lp(216,-1,0));
+        TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
+        connection.setBackground(shape(0xff183e39,0xff286e5c));
+        connection.setGravity(Gravity.CENTER);
+        top.addView(connection,lp(105,37,2));
+        String[] tabs={"▣ TV","⚽ JOGOS","▤ FILMES","▤ SÉRIES","★ KIDS","ϟ ANIME","♥ DORAMA"};
         for(int i=0;i<tabs.length;i++){
             final int idx=i;
-            Button b=button(tabs[i],()->{if(idx>0)dialog("Aba em desenvolvimento. Teste TV ao vivo primeiro.");});
-            top.addView(b,new LinearLayout.LayoutParams(0,px(53),1));
+            Button b=button(tabs[i],()->{
+                if(idx>0)dialog("Aba "+tabs[idx]+" será implementada depois do teste de TV ao vivo.");
+            });
+            if(i==0)b.setBackground(shape(0xff225a70,CYAN));
+            LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(48),1);
+            t.setMargins(px(3),px(4),px(3),px(4));top.addView(b,t);
         }
-        top.addView(button("SAIR",this::logout),lp(68,54,3));
-        LinearLayout body=row();body.setPadding(px(10),px(8),px(10),px(8));
+        top.addView(button("⌕",this::searchChannels),lp(42,47,2));
+        top.addView(button("⚙",()->dialog("Configurações de reprodução: MPEG-TS primeiro; HLS e resoluções alternativas como fallback.")),lp(42,47,2));
+        top.addView(button("SAIR",this::confirmExit),lp(66,47,2));
+
+        LinearLayout body=row();body.setPadding(px(15),px(10),px(15),px(7));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        ScrollView sc=new ScrollView(this);sc.setBackground(shape(PANEL,0));
-        body.addView(sc,new LinearLayout.LayoutParams(px(250),-1));catList=col();sc.addView(catList);
-        LinearLayout center=col();center.setPadding(px(10),0,0,0);
+        ScrollView categoryScroll=new ScrollView(this);
+        categoryScroll.setFillViewport(false);
+        categoryScroll.setBackground(shape(0xff1a293b,0xff374b5c));
+        body.addView(categoryScroll,new LinearLayout.LayoutParams(px(275),-1));
+        catList=col();catList.setPadding(px(8),px(9),px(8),px(8));
+        categoryScroll.addView(catList);
+
+        LinearLayout center=col();center.setPadding(px(18),0,0,0);
         body.addView(center,new LinearLayout.LayoutParams(0,-1,1));
-        preview=new FrameLayout(this);preview.setBackground(shape(0xff02060a,CYAN));
-        center.addView(preview,new LinearLayout.LayoutParams(-1,0,4));
-        TextView splash=text("  FLOW IPTV PRO  •  Selecione um canal abaixo",23,CYAN,true);
-        splash.setGravity(Gravity.CENTER);preview.addView(splash,new FrameLayout.LayoutParams(-1,-1));
+        heroContainer=new FrameLayout(this);heroContainer.setBackground(shape(0xff0d1b27,0xff32495b));
+        center.addView(heroContainer,new LinearLayout.LayoutParams(-1,0,5));
+        preview=new FrameLayout(this);heroContainer.addView(preview,new FrameLayout.LayoutParams(-1,-1));
+        TextView placeholder=text("▶ FLOW IPTV PRO\nSELECIONE UM CANAL PARA ASSISTIR",23,0xffbbd5e9,true);
+        placeholder.setGravity(Gravity.CENTER);
+        preview.addView(placeholder,new FrameLayout.LayoutParams(-1,-1));
         preview.setFocusable(true);preview.setOnClickListener(v->enterFullscreen());
-        subtitle=text("CANAIS EM DESTAQUE • TV AO VIVO",17,Color.WHITE,true);
-        center.addView(subtitle,lp(-1,39,1));
-        ScrollView cs=new ScrollView(this);center.addView(cs,new LinearLayout.LayoutParams(-1,0,5));
-        channelList=col();cs.addView(channelList);
-        page.addView(text("  FLOW IPTV PRO • Dev. Du Boxe TV     ← Categorias no fullscreen",13,0xff98bace,false),lp(-1,37,0));
+        playbackStatus=text("AO VIVO   •   Media3 / ExoPlayer",14,Color.WHITE,true);
+        playbackStatus.setPadding(px(14),px(5),px(14),px(5));
+        playbackStatus.setBackground(shape(0xce101f29,0));
+        FrameLayout.LayoutParams statusParams=new FrameLayout.LayoutParams(-2,px(37),Gravity.BOTTOM|Gravity.LEFT);
+        statusParams.setMargins(px(10),0,0,px(12));heroContainer.addView(playbackStatus,statusParams);
+        subtitle=text("CANAIS EM DESTAQUE  •  TV AO VIVO",17,0xffe3eef7,true);
+        center.addView(subtitle,lp(-1,38,0));
+        ScrollView channelScroll=new ScrollView(this);channelScroll.setFillViewport(false);
+        center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,5));
+        channelList=col();channelScroll.addView(channelList);
+        footer=text("▦  GUIA DE PROGRAMAÇÃO (EPG)    •    Media3: TS / HLS    •    ← Categorias no player    •    OK Selecionar",13,0xffaabed2,false);
+        footer.setBackgroundColor(0xff1b2839);
+        footer.setPadding(px(22),px(6),px(10),px(6));page.addView(footer,lp(-1,34,0));
         renderCats();renderChannels();
     }
     private void renderCats(){
-        catList.removeAllViews();catList.addView(text("CATEGORIAS",18,Color.WHITE,true),lp(-1,45,8));
+        catList.removeAllViews();
+        catList.addView(text("  ★  FAVORITOS / CATEGORIAS",17,0xffe5f4ff,true),lp(-1,49,3));
+        Button active=null;
         for(Cat c:cats){
-            Button b=button(c.name,()->{cat=c.id;renderCats();renderChannels();});
-            if(c.id.equals(cat))b.setBackground(shape(0xff14516b,CYAN));
-            catList.addView(b,lp(-1,55,4));
+            String decorated=c.name;
+            if(!decorated.startsWith("★")&&!decorated.startsWith("▣")){
+                String upper=decorated.toUpperCase(Locale.ROOT);
+                String prefix=upper.contains("ESPORTE")||upper.contains("FUTEBOL")?"⚽  ":
+                    upper.contains("INFANTIL")||upper.contains("KIDS")?"★  ":
+                    upper.contains("FILME")||upper.contains("SERIE")?"▤  ":"▣  ";
+                decorated=prefix+decorated;
+            }
+            Button b=button(decorated,()->{
+                cat=c.id;renderCats();renderChannels();
+            });
+            if(c.id.equals(cat)){b.setBackground(shape(0xff255974,CYAN));active=b;}
+            b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            b.setPadding(px(15),0,px(7),0);
+            catList.addView(b,lp(-1,49,3));
         }
     }
     private void renderChannels(){
-        channelList.removeAllViews();GridLayout grid=new GridLayout(this);grid.setColumnCount(4);
+        if(channelList==null)return;
+        channelList.removeAllViews();
+        GridLayout grid=new GridLayout(this);grid.setColumnCount(4);
         channelList.addView(grid);
         int count=0;
-        int width=Math.max(px(150),(getResources().getDisplayMetrics().widthPixels-px(340))/4);
-        for(Ch ch:channels){
-            if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
-            Button b=button("▣\n"+ch.name,()->play(ch));b.setGravity(Gravity.CENTER);
-            b.setMaxLines(3);
-            GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width;p.height=px(94);
-            p.setMargins(px(3),px(4),px(3),px(4));grid.addView(b,p);
-            if(++count>=200)break;
+        int width=Math.max(px(130),(getResources().getDisplayMetrics().widthPixels-px(355))/4-px(10));
+        for(List<Ch> group:channelGroups.values()){
+            if(group.isEmpty())continue;
+            Ch ch=group.get(0);
+            if("favorites".equals(cat)){
+                boolean isFavorite=false;
+                for(Ch alternate:group)if(favoriteIds.contains(String.valueOf(alternate.id))){isFavorite=true;break;}
+                if(!isFavorite)continue;
+            }else if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
+            LinearLayout card=col();card.setPadding(px(7),px(7),px(7),px(7));
+            card.setBackground(shape(PANEL,0xff3a4a5e));card.setFocusable(true);card.setClickable(true);
+            card.setOnFocusChangeListener((v,focused)->{
+                card.setBackground(shape(focused?0xff265069:PANEL,focused?CYAN:0xff3a4a5e));
+                card.setScaleX(focused?1.025f:1f);card.setScaleY(focused?1.025f:1f);
+            });
+            card.setOnClickListener(v->play(ch));
+            card.setOnLongClickListener(v->{toggleFavorite(ch);return true;});
+            LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView iconView=new ImageView(this);
+            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            header.addView(iconView,lp(40,42,1));
+            if(!ch.icon.isEmpty()&&count<60)loadChannelIcon(iconView,ch.icon);
+            LinearLayout details=col();
+            details.addView(text(quality(ch)>=4?"4K":quality(ch)>=3?"FHD":quality(ch)>=2?"HD":"TV",11,0xff9cb9ce,true));
+            details.addView(text(group.size()>1?"↻ "+group.size()+" fontes":"AO VIVO",10,0xff60cfc4,false));
+            header.addView(details,new LinearLayout.LayoutParams(0,-2,1));
+            card.addView(header,new LinearLayout.LayoutParams(-1,0,1));
+            TextView name=text(ch.name,13,Color.WHITE,true);name.setMaxLines(2);
+            card.addView(name,new LinearLayout.LayoutParams(-1,0,1));
+            View progress=new View(this);progress.setBackground(shape(0xff1996c4,0));
+            card.addView(progress,lp(60,3,1));
+            GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.width=width;params.height=px(107);
+            params.setMargins(px(4),px(4),px(4),px(4));grid.addView(card,params);
+            if(++count>=160)break;
         }
-        if(count==0)channelList.addView(text("Nenhum canal nesta categoria.",18,Color.WHITE,false));
+        if(count==0)channelList.addView(text("Nenhum canal encontrado nesta categoria.",18,Color.WHITE,false));
+        subtitle.setText("CANAIS EM DESTAQUE • "+(cat.equals("all")?"TODOS":cat.equals("favorites")?"FAVORITOS":selectedCategoryName())+"   ("+count+" grupos)");
+    }
+    private String selectedCategoryName(){
+        for(Cat c:cats)if(c.id.equals(cat))return c.name;
+        return "CATEGORIA";
+    }
+    private void searchChannels(){
+        EditText query=new EditText(this);query.setSingleLine(true);
+        query.setHint("Pesquisar canal pelo nome");
+        new AlertDialog.Builder(this).setTitle("Busca de canais").setView(query)
+          .setPositiveButton("BUSCAR",(d,w)->{
+              String input=query.getText().toString().trim().toLowerCase(Locale.ROOT);
+              if(input.isEmpty())return;
+              channelList.removeAllViews();LinearLayout results=col();channelList.addView(results);
+              int count=0;
+              for(List<Ch> g:channelGroups.values()){
+                  if(g.isEmpty()||!g.get(0).name.toLowerCase(Locale.ROOT).contains(input))continue;
+                  Ch channel=g.get(0);
+                  results.addView(button("▶ "+channel.name,()->play(channel)),lp(-1,53,3));
+                  if(++count==80)break;
+              }
+              subtitle.setText("BUSCA: "+input+" • "+count+" canais");
+          }).setNegativeButton("CANCELAR",null).show();
+    }
+    private void loadChannelIcon(ImageView target,String uri){
+        if(icons.containsKey(uri)){target.setImageBitmap(icons.get(uri));return;}
+        if(!uri.startsWith("https://")&&!uri.startsWith("http://"))return;
+        executor.execute(()->{
+            HttpURLConnection conn=null;
+            try{
+                conn=(HttpURLConnection)new URL(uri).openConnection();
+                conn.setConnectTimeout(5000);conn.setReadTimeout(7000);
+                if(conn.getResponseCode()!=200)return;
+                try(InputStream in=conn.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                    byte[] buffer=new byte[8192];int count;
+                    while((count=in.read(buffer))!=-1){
+                        out.write(buffer,0,count);
+                        if(out.size()>1024*1024)return;
+                    }
+                    byte[] data=out.toByteArray();
+                    Bitmap original=BitmapFactory.decodeByteArray(data,0,data.length);
+                    if(original==null)return;
+                    Bitmap icon=Bitmap.createScaledBitmap(original,80,80,true);
+                    if(!isFinishing())runOnUiThread(()->{
+                        icons.put(uri,icon);target.setImageBitmap(icon);
+                    });
+                }
+            }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
+        });
     }
     private void play(Ch ch){
         String key=ch.category+"@"+ch.groupKey;
@@ -401,21 +522,33 @@ public final class MainActivity extends Activity {
     }
     private void openDrawer(){
         if(!full||drawer)return;drawer=true;
-        ScrollView sc=new ScrollView(this);sc.setTag("drawer");sc.setBackground(shape(0xf0112134,CYAN));
+        ScrollView sc=new ScrollView(this);sc.setTag("drawer");sc.setBackground(shape(0xf0192739,CYAN));
         layer.addView(sc,new FrameLayout.LayoutParams(px(360),-1,Gravity.LEFT));
         LinearLayout list=col();list.setPadding(px(12),px(8),px(12),px(8));sc.addView(list);
-        list.addView(text("FLOW IPTV • CATEGORIAS",20,CYAN,true),lp(-1,65,3));
+        list.addView(text("← FLOW IPTV • CATEGORIAS",20,CYAN,true),lp(-1,59,2));
+        Button first=null;
         for(Cat c:cats){
-            list.addView(button(c.name,()->{cat=c.id;removeDrawer();renderCats();renderChannels();openDrawer();}),lp(-1,48,2));
+            Button b=button(c.name,()->{
+                cat=c.id;removeDrawer();renderCats();renderChannels();openDrawer();
+            });
+            if(c.id.equals(cat))b.setBackground(shape(0xff255974,CYAN));
+            b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);b.setPadding(px(15),0,0,0);
+            list.addView(b,lp(-1,44,2));if(first==null)first=b;
         }
-        list.addView(text("CANAIS",18,CYAN,true),lp(-1,50,2));
+        list.addView(text("CANAIS • OK PARA ASSISTIR",17,CYAN,true),lp(-1,48,2));
         int n=0;
-        for(Ch ch:channels){
-            if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
-            list.addView(button(ch.name,()->play(ch)),lp(-1,47,2));
-            if(++n>=100)break;
+        for(List<Ch> group:channelGroups.values()){
+            if(group.isEmpty())continue;
+            Ch ch=group.get(0);
+            if("favorites".equals(cat)){
+                boolean favorite=false;
+                for(Ch alternate:group)if(favoriteIds.contains(String.valueOf(alternate.id)))favorite=true;
+                if(!favorite)continue;
+            }else if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
+            list.addView(button("▶ "+ch.name,()->{play(ch);removeDrawer();}),lp(-1,44,2));
+            if(++n>=85)break;
         }
-        if(list.getChildCount()>1)list.getChildAt(1).requestFocus();
+        if(first!=null)first.requestFocus();
     }
     private void removeDrawer(){
         if(layer!=null){View v=layer.findViewWithTag("drawer");if(v!=null)layer.removeView(v);}
@@ -436,7 +569,7 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
             int k=e.getKeyCode();
-            if(k==KeyEvent.KEYCODE_DPAD_LEFT){openDrawer();return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_LEFT&&!drawer){openDrawer();return true;}
             if(k==KeyEvent.KEYCODE_DPAD_RIGHT&&drawer){removeDrawer();return true;}
             if(k==KeyEvent.KEYCODE_BACK){if(drawer)removeDrawer();else leaveFullscreen();return true;}
             if(k==KeyEvent.KEYCODE_MENU){if(drawer)removeDrawer();else openDrawer();return true;}
