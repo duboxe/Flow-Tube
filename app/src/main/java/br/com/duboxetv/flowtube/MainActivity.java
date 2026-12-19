@@ -2,6 +2,10 @@ package br.com.duboxetv.flowtube;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
+import android.text.InputType;
+import android.widget.EditText;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.view.Gravity;
@@ -174,7 +178,7 @@ public class MainActivity extends Activity {
     }
 
     private void showQuickMenu() {
-        String[] options = {"Início do YouTube", "Recarregar página", "Sobre o Flow Tube", "Sair"};
+        String[] options = {"Início do YouTube", "Recarregar página", "Testar Media3 (URL de vídeo)", "Sobre o Flow Tube", "Sair"};
         new AlertDialog.Builder(this)
                 .setTitle("Flow Tube • Dev. Du Boxe TV")
                 .setItems(options, (dialog, which) -> {
@@ -192,17 +196,51 @@ public class MainActivity extends Activity {
                             browser.requestFocus();
                             break;
                         case 2:
+                            showNativePlayerPrompt();
+                            break;
+                        case 3:
                             new AlertDialog.Builder(this)
                                     .setTitle("Flow Tube")
-                                    .setMessage("Versão 0.3.0 de teste\nDev. Du Boxe TV\n\nAplicativo Android TV independente, baseado em WebView. Não possui atualizador automático. A disponibilidade de vídeos e login depende do YouTube e do WebView instalado.")
+                                    .setMessage("Versão 0.4.0 de teste\nDev. Du Boxe TV\n\nAplicativo Android TV independente, baseado em WebView. Não possui atualizador automático. A disponibilidade de vídeos e login depende do YouTube e do WebView instalado.")
                                     .setPositiveButton("Fechar", (d, w) -> browser.requestFocus())
                                     .show();
                             break;
-                        case 3:
+                        case 4:
                             finish();
                             break;
                         default: break;
                     }
+                })
+                .setNegativeButton("Cancelar", (dialog, which) -> browser.requestFocus())
+                .show();
+    }
+
+    private void showNativePlayerPrompt() {
+        EditText urlField = new EditText(this);
+        urlField.setSingleLine(true);
+        urlField.setHint("https://servidor/video.m3u8");
+        urlField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        int padding = (int) (20 * getResources().getDisplayMetrics().density);
+        urlField.setPadding(padding, padding, padding, padding);
+        new AlertDialog.Builder(this)
+                .setTitle("Flow Tube — teste Media3")
+                .setMessage("Cole uma URL HTTPS direta de MP4, HLS (.m3u8) ou DASH (.mpd). Links de páginas do YouTube não são arquivos de vídeo e não funcionam neste motor.")
+                .setView(urlField)
+                .setPositiveButton("Reproduzir", (dialog, which) -> {
+                    String url = urlField.getText().toString().trim();
+                    Uri parsed = Uri.parse(url);
+                    if (!"https".equalsIgnoreCase(parsed.getScheme()) || parsed.getHost() == null ||
+                            parsed.getHost().isEmpty()) {
+                        new AlertDialog.Builder(this)
+                                .setTitle("URL inválida")
+                                .setMessage("Informe uma URL HTTPS completa para o arquivo de vídeo.")
+                                .setPositiveButton("OK", null)
+                                .show();
+                        return;
+                    }
+                    Intent intent = new Intent(this, NativePlayerActivity.class);
+                    intent.setData(parsed);
+                    startActivity(intent);
                 })
                 .setNegativeButton("Cancelar", (dialog, which) -> browser.requestFocus())
                 .show();
