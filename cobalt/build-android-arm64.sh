@@ -12,7 +12,7 @@ if [[ "${1:-}" == "--preflight" ]]; then
   echo "Flow Tube Cobalt native build preflight"
   echo "Operating system: $(uname -s)"
   echo "Work directory: $WORKDIR"
-  for tool in git python3 gclient gn autoninja java; do
+  for tool in git python3 gclient gn autoninja java curl; do
     if command -v "$tool" >/dev/null 2>&1; then
       echo "OK: $tool"
     else
@@ -63,6 +63,20 @@ if old not in s and new not in s:
     raise SystemExit("Cobalt app label definition changed; review required.")
 p.write_text(s.replace(old, new))
 PY
+
+# Apply Flow Tube branding to Cobalt's native Android resources.
+# These images are owned by the Flow Tube project, not TizenTube.
+BRAND_BASE="https://raw.githubusercontent.com/duboxe/Flow-Tube/main"
+curl --fail --location --retry 3 --output /tmp/flow-tube-icon.png "$BRAND_BASE/Flow_Tube_icone_original.png"
+curl --fail --location --retry 3 --output /tmp/flow-tube-banner.png "$BRAND_BASE/Flow_Tube_banner_original.png"
+test -s /tmp/flow-tube-icon.png && test -s /tmp/flow-tube-banner.png
+for mipmap in hdpi mdpi xhdpi xxhdpi; do
+  dst="cobalt/shell/android/java/res/mipmap-${mipmap}/ic_app.png"
+  if [[ -f "$dst" ]]; then cp /tmp/flow-tube-icon.png "$dst"; fi
+done
+cp /tmp/flow-tube-banner.png cobalt/shell/android/java/res/drawable-xhdpi/app_banner.png
+# Cobalt's built-in logo image is part of its startup assets; replace with our icon.
+cp /tmp/flow-tube-icon.png cobalt/android/apk/app/src/app/assets/web/cobalt_logo_1024.png
 
 cobalt/build/gn.py -p android-arm64 -C qa --no-rbe
 autoninja -C out/android-arm64_qa cobalt/android:cobalt_apk
