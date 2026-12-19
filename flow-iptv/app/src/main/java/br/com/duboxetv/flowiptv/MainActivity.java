@@ -5,6 +5,14 @@ import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.ClipDrawable;
+import android.util.Base64;
+import android.text.TextUtils;
+import java.text.SimpleDateFormat;
+import java.util.TimeZone;
+import java.util.Date;
+import java.util.Collections;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.ImageView;
@@ -60,6 +68,16 @@ public final class MainActivity extends Activity {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Map<String,Bitmap> icons=new LinkedHashMap<>();
     private final Map<String,List<Ch>> channelGroups=new LinkedHashMap<>();
+    private final Map<Integer,Program> programs=new LinkedHashMap<>();
+    private final Set<Integer> epgPending=new HashSet<>();
+    private final List<Vod> kidsContent=new ArrayList<>();
+    private final List<Cat> kidsCategories=new ArrayList<>();
+    private String currentKidCategory="all";
+    private boolean kidsLoaded=false,loadingKids=false,kidsMode=false;
+    private LinearLayout drawerChannels,drawerCats;
+    private ScrollView drawerChannelScroll;
+    private Ch selectedChannel;
+    private int currentSection=0;
     private final Set<String> favoriteIds=new HashSet<>();
     private final List<Attempt> attempts=new ArrayList<>();
     private int attemptIndex=0,playGeneration=0;
@@ -67,6 +85,8 @@ public final class MainActivity extends Activity {
     private Ch playingChannel;
     private String activeTitle="",lastPlaybackError="";
     private TextView playbackStatus,footer;
+    private TextView sectionTitle;
+    private LinearLayout topBar;
     private FrameLayout heroContainer;
     private Runnable playbackDeadline;
     private final List<Cat> cats=new ArrayList<>();
@@ -90,6 +110,16 @@ public final class MainActivity extends Activity {
             this.id=id;this.name=name;this.category=category;this.icon=icon;this.directSource=directSource;
             this.groupKey=normalizeChannel(name);
         }
+    }
+    private static final class Vod {
+        final int id; final String name,category,poster,extension;
+        Vod(int id,String name,String category,String poster,String extension){
+            this.id=id;this.name=name;this.category=category;this.poster=poster;this.extension=extension;
+        }
+    }
+    private static final class Program {
+        final long start,end;final String title;
+        Program(long start,long end,String title){this.start=start;this.end=end;this.title=title;}
     }
     private static final class Attempt {
         final Ch channel;
@@ -227,7 +257,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";tvScreen();
+                    cat="all";kidsLoaded=false;kidsMode=false;programs.clear();tvScreen();
                 });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
@@ -239,35 +269,39 @@ public final class MainActivity extends Activity {
         LinearLayout page=col();page.setBackgroundColor(BACK);
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout top=row();top.setBackgroundColor(0xff1b2839);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(16),px(4),px(14),px(4));page.addView(top,lp(-1,78,0));
+        top.setPadding(px(5),px(3),px(5),px(3));page.addView(top,lp(-1,65,0));
         LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.addView(text("◆ FLOW IPTV",24,CYAN,true));
-        brand.addView(text("   PRO   •   Dev. Du Boxe TV",12,0xffc3d2e2,false));
-        top.addView(brand,lp(216,-1,0));
+        brand.addView(text("◆ FLOW IPTV",19,CYAN,true));
+        brand.addView(text("PRO • Dev. Du Boxe TV",10,0xffc3d2e2,false));
+        top.addView(brand,lp(155,-1,0));
         TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
         connection.setBackground(shape(0xff183e39,0xff286e5c));
         connection.setGravity(Gravity.CENTER);
-        top.addView(connection,lp(105,37,2));
-        String[] tabs={"▣ TV","⚽ JOGOS","▤ FILMES","▤ SÉRIES","★ KIDS","ϟ ANIME","♥ DORAMA"};
+        top.addView(connection,lp(79,33,1));
+        String[] tabs={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};
         for(int i=0;i<tabs.length;i++){
             final int idx=i;
             Button b=button(tabs[i],()->{
-                if(idx>0)dialog("Aba "+tabs[idx]+" será implementada depois do teste de TV ao vivo.");
+                if(idx==4)kidsScreen();
+                else if(idx==0)tvScreen();
+                else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
             });
+            b.setTextSize(11);b.setSingleLine(true);
             if(i==0)b.setBackground(shape(0xff225a70,CYAN));
             LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(48),1);
-            t.setMargins(px(3),px(4),px(3),px(4));top.addView(b,t);
+            t.setMargins(px(1),px(3),px(1),px(3));top.addView(b,t);
         }
-        top.addView(button("⌕",this::searchChannels),lp(42,47,2));
-        top.addView(button("⚙",()->dialog("Configurações de reprodução: MPEG-TS primeiro; HLS e resoluções alternativas como fallback.")),lp(42,47,2));
-        top.addView(button("SAIR",this::confirmExit),lp(66,47,2));
+        top.addView(button("⌕",this::searchChannels),lp(33,44,1));
+        top.addView(button("⚙",()->dialog("Reprodução: MPEG-TS, HLS e fontes alternativas do mesmo canal.")),lp(33,44,1));
+        top.addView(button("SAIR",this::confirmExit),lp(50,44,1));
 
         LinearLayout body=row();body.setPadding(px(15),px(10),px(15),px(7));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        kidsMode=false;currentSection=0;
         ScrollView categoryScroll=new ScrollView(this);
         categoryScroll.setFillViewport(false);
         categoryScroll.setBackground(shape(0xff1a293b,0xff374b5c));
-        body.addView(categoryScroll,new LinearLayout.LayoutParams(px(275),-1));
+        body.addView(categoryScroll,new LinearLayout.LayoutParams(px(215),-1));
         catList=col();catList.setPadding(px(8),px(9),px(8),px(8));
         categoryScroll.addView(catList);
 
@@ -290,14 +324,14 @@ public final class MainActivity extends Activity {
         ScrollView channelScroll=new ScrollView(this);channelScroll.setFillViewport(false);
         center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,5));
         channelList=col();channelScroll.addView(channelList);
-        footer=text("▦  EPG: EM BREVE    •    Media3: TS / HLS    •    ← Categorias no player    •    OK Selecionar",13,0xffaabed2,false);
+        footer=text("AO VIVO  •  PROGRAMAÇÃO: SOMENTE QUANDO DISPONÍVEL  •  ← CATEGORIAS  •  OK SELECIONAR",11,0xffaabed2,false);
         footer.setBackgroundColor(0xff1b2839);
         footer.setPadding(px(22),px(6),px(10),px(6));page.addView(footer,lp(-1,34,0));
         renderCats();renderChannels();
     }
     private void renderCats(){
         catList.removeAllViews();
-        catList.addView(text("  ★  FAVORITOS / CATEGORIAS",17,0xffe5f4ff,true),lp(-1,49,3));
+        catList.addView(text("CATEGORIAS",15,0xffe5f4ff,true),lp(-1,40,2));
         Button active=null;
         for(Cat c:cats){
             String decorated=c.name;
@@ -313,8 +347,9 @@ public final class MainActivity extends Activity {
             });
             if(c.id.equals(cat)){b.setBackground(shape(0xff255974,CYAN));active=b;}
             b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
-            b.setPadding(px(15),0,px(7),0);
-            catList.addView(b,lp(-1,49,3));
+            b.setPadding(px(9),0,px(3),0);
+            b.setTextSize(12);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);
+            catList.addView(b,lp(-1,45,2));
         }
     }
     private void renderChannels(){
@@ -323,7 +358,7 @@ public final class MainActivity extends Activity {
         GridLayout grid=new GridLayout(this);grid.setColumnCount(4);
         channelList.addView(grid);
         int count=0;
-        int width=Math.max(px(130),(getResources().getDisplayMetrics().widthPixels-px(355))/4-px(10));
+        int width=Math.max(px(122),(getResources().getDisplayMetrics().widthPixels-px(270))/4-px(10));
         for(List<Ch> group:channelGroups.values()){
             if(group.isEmpty())continue;
             Ch ch=group.get(0);
@@ -338,23 +373,28 @@ public final class MainActivity extends Activity {
                 card.setBackground(shape(focused?0xff265069:PANEL,focused?CYAN:0xff3a4a5e));
                 card.setScaleX(focused?1.025f:1f);card.setScaleY(focused?1.025f:1f);
             });
-            card.setOnClickListener(v->play(ch));
+            card.setOnClickListener(v->{if(selectedChannel!=null && selectedChannel.id==ch.id && player!=null){enterFullscreen();}else{selectedChannel=ch;play(ch);}});
             card.setOnLongClickListener(v->{toggleFavorite(ch);return true;});
             LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);
             ImageView iconView=new ImageView(this);
             iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            header.addView(iconView,lp(40,42,1));
+            header.addView(iconView,lp(27,27,1));
             if(!ch.icon.isEmpty()&&count<60)loadChannelIcon(iconView,ch.icon);
             LinearLayout details=col();
-            details.addView(text(quality(ch)>=4?"4K":quality(ch)>=3?"FHD":quality(ch)>=2?"HD":"TV",11,0xff9cb9ce,true));
+            details.addView(text(quality(ch)>=4?"4K":quality(ch)>=3?"FHD":quality(ch)>=2?"HD":"TV",10,0xff9cb9ce,true));
             details.addView(text(group.size()>1?"↻ "+group.size()+" fontes":"AO VIVO",10,0xff60cfc4,false));
             header.addView(details,new LinearLayout.LayoutParams(0,-2,1));
             card.addView(header,new LinearLayout.LayoutParams(-1,0,1));
-            TextView name=text(ch.name,13,Color.WHITE,true);name.setMaxLines(2);
+            TextView name=text(ch.name,12,Color.WHITE,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
             card.addView(name,new LinearLayout.LayoutParams(-1,0,1));
+            FrameLayout bar=new FrameLayout(this);bar.setBackground(shape(0xff344b5f,0));
             View progress=new View(this);progress.setBackground(shape(0xff1996c4,0));
-            card.addView(progress,lp(60,3,1));
-            GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.width=width;params.height=px(107);
+            bar.addView(progress,new FrameLayout.LayoutParams(0,px(4)));
+            card.addView(bar,lp(-1,4,1));
+            Program pinfo=programs.get(ch.id);
+            if(pinfo!=null)updateProgramBar(bar,progress,pinfo);
+            else queryProgram(ch,bar,progress);
+            GridLayout.LayoutParams params=new GridLayout.LayoutParams();params.width=width;params.height=px(118);
             params.setMargins(px(4),px(4),px(4),px(4));grid.addView(card,params);
             if(++count>=160)break;
         }
@@ -408,6 +448,70 @@ public final class MainActivity extends Activity {
                 }
             }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
         });
+    }
+    private void updateProgramBar(FrameLayout track,View bar,Program p){
+        long now=System.currentTimeMillis()/1000L;
+        if(p.end<=p.start || now<p.start || now>p.end)return;
+        track.post(()->{
+            if(track.getParent()==null)return;
+            int width=Math.max(1,track.getWidth());
+            float ratio=Math.max(0f,Math.min(1f,(now-p.start)/(float)(p.end-p.start)));
+            FrameLayout.LayoutParams size=(FrameLayout.LayoutParams)bar.getLayoutParams();
+            size.width=Math.max(1,(int)(width*ratio));size.height=px(4);
+            bar.setLayoutParams(size);
+            track.setContentDescription("Progresso: "+(int)(ratio*100)+"% • "+p.title);
+        });
+    }
+    private void queryProgram(Ch ch,FrameLayout track,View fill){
+        if(epgPending.contains(ch.id)||programs.containsKey(ch.id))return;
+        if(epgPending.size()>18)return;
+        epgPending.add(ch.id);
+        executor.execute(()->{
+            Program program=null;
+            try{
+                Uri uri=Uri.parse(api("get_short_epg")).buildUpon()
+                    .appendQueryParameter("stream_id",String.valueOf(ch.id))
+                    .appendQueryParameter("limit","1").build();
+                JSONObject result=new JSONObject(request(uri.toString()));
+                JSONArray list=result.optJSONArray("epg_listings");
+                if(list!=null && list.length()>0){
+                    JSONObject item=list.optJSONObject(0);
+                    if(item!=null){
+                        long start=item.optLong("start_timestamp",0);
+                        long end=item.optLong("stop_timestamp",0);
+                        if(end==0)end=item.optLong("end_timestamp",0);
+                        if(start==0)start=parseEpgTime(item.optString("start"));
+                        if(end==0)end=parseEpgTime(item.optString("end"));
+                        if(start>0 && end>start){
+                            String title=item.optString("title","");
+                            try{title=new String(Base64.decode(title,Base64.DEFAULT),StandardCharsets.UTF_8);}catch(Exception ignored){}
+                            program=new Program(start,end,title);
+                        }
+                    }
+                }
+            }catch(Exception ignored){}
+            Program found=program;
+            runOnUiThread(()->{
+                epgPending.remove(ch.id);
+                if(found!=null){
+                    programs.put(ch.id,found);
+                    if(track.getParent()!=null)updateProgramBar(track,fill,found);
+                }else{
+                    // No EPG data: no fake program progress.
+                    track.setVisibility(View.INVISIBLE);
+                }
+            });
+        });
+    }
+    private long parseEpgTime(String text){
+        if(text==null||text.isEmpty())return 0;
+        try{
+            String t=text.replace("T"," ").replace("Z","");
+            SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US);
+            f.setTimeZone(TimeZone.getDefault());
+            Date parsed=f.parse(t);
+            return parsed==null?0:parsed.getTime()/1000;
+        }catch(Exception ex){return 0;}
     }
     private void play(Ch ch){
         String key=ch.category+"@"+ch.groupKey;
@@ -573,7 +677,7 @@ public final class MainActivity extends Activity {
     private void logout(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}user="";pass="";
-        cats.clear();channels.clear();channelGroups.clear();cat="all";loginScreen();
+        cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
