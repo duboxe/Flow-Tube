@@ -15,6 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Syntax-check Cobalt build script
-        run: bash -n cobalt/build-android-arm64.sh
+        run: |
+          bash -n cobalt/build-android-arm64.sh
+          bash -n cobalt/bootstrap-depot-tools.sh
       - name: Print required toolchain preflight
         run: bash cobalt/build-android-arm64.sh --preflight
