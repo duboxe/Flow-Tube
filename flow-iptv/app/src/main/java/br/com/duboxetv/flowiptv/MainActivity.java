@@ -223,7 +223,7 @@ public final class MainActivity extends Activity {
         player=new ExoPlayer.Builder(this).build();
         player.addListener(new Player.Listener(){
             @Override public void onPlayerError(PlaybackException ex){
-                runOnUiThread(()->dialog("Erro ao reproduzir "+ch.name+": "+ex.errorCodeName));
+                runOnUiThread(()->dialog("Erro ao reproduzir "+ch.name+": "+ex.getErrorCodeName()));
             }
         });
         if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);
