@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private WebView browser;
     private FrameLayout root;
     private View splash;
+    private View errorPanel;
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
 
@@ -65,7 +66,7 @@ public class MainActivity extends Activity {
             @Override public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
                 if (req.isForMainFrame()) { hideSplash(); showOffline(); }
             }
-            @Override public void onPageFinished(WebView view, String url) { hideSplash(); view.requestFocus(); }
+            @Override public void onPageFinished(WebView view, String url) { hideSplash(); clearError(); view.requestFocus(); }
         });
         browser.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
@@ -129,7 +130,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void clearError() {
+        if (errorPanel != null && root != null) {
+            root.removeView(errorPanel);
+            errorPanel = null;
+        }
+    }
+
     private void showOffline() {
+        clearError();
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
@@ -140,17 +149,31 @@ public class MainActivity extends Activity {
         text.setTextColor(Color.WHITE); text.setTextSize(20); text.setGravity(Gravity.CENTER);
         Button retry = new Button(this); retry.setText("Tentar novamente");
         panel.addView(text); panel.addView(retry);
+        errorPanel = panel;
         root.addView(panel,new FrameLayout.LayoutParams(-1,-1));
-        retry.setOnClickListener(v -> {root.removeView(panel);browser.loadUrl(HOME);});
+        retry.setOnClickListener(v -> {
+            clearError();
+            showSplash();
+            browser.loadUrl(HOME);
+        });
         retry.requestFocus();
     }
 
     @Override public void onBackPressed() {
+        if (errorPanel != null) { clearError(); browser.loadUrl(HOME); return; }
         if (customView != null) { root.removeView(customView); customView=null; browser.setVisibility(View.VISIBLE);
             if(customCallback!=null){customCallback.onCustomViewHidden();customCallback=null;} return; }
         if (browser.canGoBack()) browser.goBack(); else super.onBackPressed();
     }
     @Override protected void onPause() { super.onPause(); if(browser!=null) browser.onPause(); }
     @Override protected void onResume() { super.onResume(); if(browser!=null) browser.onResume(); }
-    @Override protected void onDestroy() { if(browser!=null){browser.destroy();browser=null;} super.onDestroy(); }
+    @Override protected void onDestroy() {
+        if (browser != null) {
+            root.removeView(browser);
+            browser.stopLoading();
+            browser.destroy();
+            browser = null;
+        }
+        super.onDestroy();
+    }
 }
