@@ -69,6 +69,9 @@ public final class MainActivity extends Activity {
     private final Map<String,Bitmap> icons=new LinkedHashMap<>();
     private final Map<String,List<Ch>> channelGroups=new LinkedHashMap<>();
     private final Map<Integer,Program> programs=new LinkedHashMap<>();
+    private final Map<Integer,List<Program>> schedules=new LinkedHashMap<>();
+    private final Set<Integer> schedulePending=new HashSet<>();
+    private boolean epgOverlay=false;
     private final Set<Integer> epgPending=new HashSet<>();
     private final Set<Integer> epgChecked=new HashSet<>();
     private final List<Vod> kidsContent=new ArrayList<>();
@@ -163,7 +166,7 @@ public final class MainActivity extends Activity {
     private Button button(String s,Runnable action){
         Button b=new Button(this);b.setText(s);b.setTextColor(Color.WHITE);b.setAllCaps(false);
         b.setTextSize(15);b.setBackground(shape(PANEL,0));b.setFocusable(true);
-        b.setOnFocusChangeListener((v,focused)->b.setBackground(shape(focused?0xff214b63:PANEL,focused?CYAN:0)));
+        b.setOnFocusChangeListener((v,focused)->{b.setBackground(shape(focused?0xff183e49:PANEL,focused?CYAN:0));b.setElevation(focused?px(8):0);});
         b.setOnClickListener(v->action.run());return b;
     }
     private void dialog(String msg){
@@ -258,7 +261,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";kidsLoaded=false;kidsMode=false;programs.clear();epgChecked.clear();tvScreen();
+                    cat="all";kidsLoaded=false;kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();tvScreen();
                 });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
@@ -349,7 +352,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(44),1);
             p.setMargins(px(1),0,px(1),0);top.addView(b,p);
         }
-        top.addView(button("SAIR",this::confirmExit),lp(52,43,1));
+        // Sair via Voltar do controle remoto.
         LinearLayout body=row();body.setPadding(px(14),px(10),px(14),px(8));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0xff1b2536,0xffffcc6a));
@@ -487,7 +490,7 @@ public final class MainActivity extends Activity {
         }
         top.addView(button("⌕",this::searchChannels),lp(29,37,1));
         top.addView(button("⚙",()->dialog("Media3 ativo. Fallback: duas rodadas, TS/HLS e fontes do mesmo canal.")),lp(29,37,1));
-        top.addView(button("SAIR",this::confirmExit),lp(44,37,1));
+        // Sair via Voltar do controle remoto.
 
         LinearLayout body=row();body.setPadding(px(15),px(10),px(15),px(7));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
@@ -544,7 +547,7 @@ public final class MainActivity extends Activity {
             });
             b.setTag("category:"+c.id);
             b.setOnFocusChangeListener((v,focused)->v.setBackground(shape(
-                focused?0xff204e56:(c.id.equals(cat)?0xff184953:PANEL),
+                focused?0xff1b4b56:(c.id.equals(cat)?0xff184953:PANEL),
                 focused||c.id.equals(cat)?CYAN:0)));
             b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
             b.setPadding(px(8),0,px(3),0);
@@ -579,7 +582,7 @@ public final class MainActivity extends Activity {
             LinearLayout card=col();card.setPadding(px(7),px(7),px(7),px(7));
             card.setBackground(shape(PANEL,0xff313438));card.setFocusable(true);card.setClickable(true);
             card.setOnFocusChangeListener((v,focused)->{
-                card.setBackground(shape(focused?0xff23434b:PANEL,focused?CYAN:0xff313438));
+                card.setBackground(shape(focused?0xff174954:PANEL,focused?CYAN:0xff313438));card.setElevation(focused?px(8):0);
                 card.setScaleX(focused?1.025f:1f);card.setScaleY(focused?1.025f:1f);
             });
             card.setOnClickListener(v->{if(selectedChannel!=null && selectedChannel.id==ch.id && player!=null){enterFullscreen();}else{selectedChannel=ch;play(ch);}});
@@ -890,8 +893,8 @@ public final class MainActivity extends Activity {
             option.setTextSize(12);option.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
             option.setPadding(px(8),0,px(2),0);
             option.setSingleLine(true);option.setEllipsize(TextUtils.TruncateAt.END);
-            option.setOnFocusChangeListener((v,focus)->option.setBackground(shape(focus||item.id.equals(cat)?0xff23586e:PANEL,focus?CYAN:0)));
-            if(item.id.equals(cat))option.setBackground(shape(0xff23586e,CYAN));
+            option.setOnFocusChangeListener((v,focus)->option.setBackground(shape(focus||item.id.equals(cat)?0xff184c57:PANEL,focus?CYAN:0)));
+            if(item.id.equals(cat))option.setBackground(shape(0xff184c57,CYAN));
             drawerCats.addView(option,lp(-1,43,2));
             if(first==null||item.id.equals(cat))first=option;
         }
@@ -943,7 +946,7 @@ public final class MainActivity extends Activity {
     private void logout(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}user="";pass="";
-        cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();cat="all";loginScreen();
+        cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();schedules.clear();schedulePending.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
