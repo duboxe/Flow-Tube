@@ -36,6 +36,9 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -438,7 +441,13 @@ public final class MainActivity extends Activity {
         final int generation=++playGeneration;
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}
-        player=new ExoPlayer.Builder(this).build();
+        DefaultHttpDataSource.Factory httpSource=new DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(12000)
+            .setReadTimeoutMs(15000);
+        player=new ExoPlayer.Builder(this)
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(this,httpSource)))
+            .build();
         final ExoPlayer playing=player;
         player.addListener(new Player.Listener(){
             @Override public void onPlaybackStateChanged(int state){
