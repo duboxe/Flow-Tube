@@ -264,6 +264,199 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private boolean isKidsCategory(String name){
+        String n=java.text.Normalizer.normalize(name.toUpperCase(Locale.ROOT),java.text.Normalizer.Form.NFD)
+            .replaceAll("[^\\p{ASCII}]","");
+        return n.contains("KIDS")||n.contains("INFANT")||n.contains("DESENH")
+            ||n.contains("CARTOON")||n.contains("ANIMAC")||n.contains("FAMIL")
+            ||n.contains("CRIANC");
+    }
+    private void fetchKids(){
+        if(kidsLoaded||loadingKids)return;
+        loadingKids=true;
+        executor.execute(()->{
+            try{
+                JSONArray categories=new JSONArray(request(api("get_vod_categories")));
+                JSONArray streams=new JSONArray(request(api("get_vod_streams")));
+                List<Cat> eligible=new ArrayList<>();
+                Set<String> ids=new HashSet<>();
+                for(int i=0;i<categories.length();i++){
+                    JSONObject c=categories.optJSONObject(i);
+                    if(c==null)continue;
+                    String name=c.optString("category_name","");
+                    String id=c.optString("category_id","");
+                    if(!id.isEmpty()&&isKidsCategory(name)){
+                        eligible.add(new Cat(id,name));
+                        ids.add(id);
+                    }
+                }
+                List<Vod> movies=new ArrayList<>();
+                for(int i=0;i<streams.length();i++){
+                    JSONObject m=streams.optJSONObject(i);
+                    if(m==null)continue;
+                    String catId=m.optString("category_id","");
+                    if(!ids.contains(catId))continue;
+                    int id=m.optInt("stream_id",0);
+                    if(id<=0)continue;
+                    movies.add(new Vod(id,m.optString("name","Sem título"),catId,
+                        m.optString("stream_icon",""),m.optString("container_extension","mp4")));
+                }
+                runOnUiThread(()->{
+                    kidsCategories.clear();kidsCategories.addAll(eligible);
+                    kidsContent.clear();kidsContent.addAll(movies);
+                    kidsLoaded=true;loadingKids=false;
+                    if(kidsMode)kidsScreen();
+                });
+            }catch(Exception ex){
+                runOnUiThread(()->{
+                    loadingKids=false;
+                    if(kidsMode)dialog("Não foi possível carregar a seção infantil: "+ex.getMessage());
+                });
+            }
+        });
+    }
+    private int kidColor(int index){
+        final int[] colors={0xffffba31,0xff2acfe1,0xff9b5de5,0xff337ae5,0xff3fc47b};
+        return colors[Math.abs(index)%colors.length];
+    }
+    private void kidsScreen(){
+        kidsMode=true;currentSection=4;full=false;drawer=false;
+        if(player!=null){player.release();player=null;}
+        if(video!=null){video.setPlayer(null);video=null;}
+        root.removeAllViews();
+        LinearLayout page=col();page.setBackgroundColor(0xff0d1522);
+        root.addView(page,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout top=row();top.setPadding(px(8),px(5),px(8),px(5));
+        top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff151e2d);
+        page.addView(top,lp(-1,65,0));
+        LinearLayout brand=col();brand.addView(text("✦ FLOW IPTV",19,0xff46dbdf,true));
+        brand.addView(text("Dev. Du Boxe TV",11,0xffb9c9e5,false));
+        top.addView(brand,lp(155,-1,0));
+        TextView badge=text("★ KIDS",13,0xffffdc55,true);
+        badge.setGravity(Gravity.CENTER);badge.setBackground(shape(0xff403019,0xffffce3c));
+        top.addView(badge,lp(69,37,2));
+        String[] names={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};
+        for(int i=0;i<names.length;i++){
+            final int pos=i;
+            Button b=button(names[i],()->{
+                if(pos==0){kidsMode=false;tvScreen();}
+                else if(pos==4)kidsScreen();
+                else dialog("Aba "+names[pos]+" em desenvolvimento.");
+            });
+            b.setTextSize(11);b.setSingleLine(true);
+            if(i==4)b.setBackground(shape(0xff775b19,0xffffe14b));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(44),1);
+            p.setMargins(px(1),0,px(1),0);top.addView(b,p);
+        }
+        top.addView(button("SAIR",this::confirmExit),lp(52,43,1));
+        LinearLayout body=row();body.setPadding(px(14),px(10),px(14),px(8));
+        page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0xff1b2536,0xffffcc6a));
+        body.addView(menuScroll,new LinearLayout.LayoutParams(px(225),-1));
+        LinearLayout menu=col();menu.setPadding(px(6),px(8),px(6),px(9));menuScroll.addView(menu);
+        menu.addView(text("★ MEUS FAVORITOS",14,0xffffdf60,true),lp(-1,41,3));
+        menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidsScreen();}),lp(-1,45,2));
+        menu.addView(text("CATEGORIAS INFANTIS",14,0xffffdf60,true),lp(-1,38,3));
+        for(Cat c:kidsCategories){
+            Button b=button("★ "+c.name,()->{currentKidCategory=c.id;kidsScreen();});
+            b.setTextSize(12);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);
+            if(c.id.equals(currentKidCategory))b.setBackground(shape(0xff955c21,0xffffd155));
+            menu.addView(b,lp(-1,47,2));
+        }
+        menu.addView(button("🔒 CONTROLE PARENTAL",()->dialog("A configuração do PIN parental será adicionada antes do lançamento aos clientes.")),lp(-1,49,2));
+        LinearLayout main=col();main.setPadding(px(12),0,0,0);
+        body.addView(main,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout banner=row();banner.setBackground(shape(0xff25344a,0xffffd257));
+        main.addView(banner,lp(-1,160,2));
+        LinearLayout bannerText=col();bannerText.setPadding(px(14),px(11),px(4),px(9));
+        banner.addView(bannerText,new LinearLayout.LayoutParams(0,-1,2));
+        bannerText.addView(text("DESTAQUE PARA AS CRIANÇAS • CONTEÚDO XC",11,0xffc5d8f0,false),lp(-1,25,1));
+        Vod featured=null;
+        for(Vod m:kidsContent)if("all".equals(currentKidCategory)||currentKidCategory.equals(m.category)){featured=m;break;}
+        final Vod selected=featured;
+        String featuredTitle=featured==null?"FLOW KIDS":featured.name;
+        bannerText.addView(text(featuredTitle,21,Color.WHITE,true),lp(-1,48,1));
+        bannerText.addView(text("Filmes e desenhos disponíveis na sua lista",12,0xffc5d8f0,false),lp(-1,28,1));
+        Button play=button("▶ ASSISTIR AGORA",()->{
+            if(selected!=null)playVod(selected);
+            else dialog("Nenhum conteúdo infantil disponível na API XC.");
+        });
+        play.setBackground(shape(0xffffc94a,0));
+        play.setTextColor(0xff1e2c3c);
+        bannerText.addView(play,lp(163,43,1));
+        FrameLayout bannerArt=new FrameLayout(this);banner.addView(bannerArt,new LinearLayout.LayoutParams(0,-1,2));
+        ImageView featurePoster=new ImageView(this);featurePoster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bannerArt.addView(featurePoster,new FrameLayout.LayoutParams(-1,-1));
+        if(featured!=null)loadChannelIcon(featurePoster,featured.poster);
+        main.addView(text("SELECIONE POR FAIXA DE IDADE",14,0xffdbe4f8,true),lp(-1,31,1));
+        LinearLayout bands=row();main.addView(bands,lp(-1,80,0));
+        String[] ages={"0 A 3 ANOS","4 A 6 ANOS","7 A 9 ANOS","10 A 12 ANOS","LIVRE PARA TODOS"};
+        for(int i=0;i<ages.length;i++){
+            final int age=i;
+            Button b=button(ages[i],()->{
+                if(age==4){currentKidCategory="all";kidsScreen();return;}
+                // Age-band selection is only possible if the XC category itself declares an age.
+                String token=age==0?"0 A 3":age==1?"4 A 6":age==2?"7 A 9":"10 A 12";
+                for(Cat c:kidsCategories)if(c.name.toUpperCase(Locale.ROOT).contains(token)){
+                    currentKidCategory=c.id;kidsScreen();return;
+                }
+                dialog("Sua lista XC não informa classificação etária por essa faixa. Não vamos atribuir idades sem metadados.");
+            });
+            b.setTextColor(0xff172439);b.setTextSize(11);b.setBackground(shape(kidColor(i),0));
+            LinearLayout.LayoutParams band=new LinearLayout.LayoutParams(0,px(71),1);
+            band.setMargins(px(3),px(2),px(3),px(2));bands.addView(b,band);
+        }
+        main.addView(text("FILMES E DESENHOS DISPONÍVEIS",14,0xffdbe4f8,true),lp(-1,32,1));
+        ScrollView contentScroll=new ScrollView(this);
+        main.addView(contentScroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout contents=col();contentScroll.addView(contents);
+        if(!kidsLoaded){
+            contents.addView(text("CARREGANDO FILMES E CATEGORIAS INFANTIS...",17,0xffdbe4f8,true));
+            fetchKids();
+        }else{
+            GridLayout grid=new GridLayout(this);grid.setColumnCount(5);contents.addView(grid);
+            int count=0;
+            int cardWidth=Math.max(px(90),(getResources().getDisplayMetrics().widthPixels-px(273))/5-px(10));
+            for(Vod m:kidsContent){
+                if(!"all".equals(currentKidCategory)&&!currentKidCategory.equals(m.category))continue;
+                LinearLayout tile=col();tile.setBackground(shape(0xff253146,0xff344966));
+                tile.setFocusable(true);
+                tile.setOnFocusChangeListener((v,focused)->tile.setBackground(shape(focused?0xff5a5973:0xff253146,focused?0xffffe04b:0xff344966)));
+                tile.setOnClickListener(v->playVod(m));
+                ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                tile.addView(cover,new LinearLayout.LayoutParams(-1,0,3));
+                if(count<30)loadChannelIcon(cover,m.poster);
+                TextView name=text(m.name,11,Color.WHITE,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+                name.setPadding(px(5),px(3),px(4),px(1));
+                tile.addView(name,new LinearLayout.LayoutParams(-1,0,1));
+                GridLayout.LayoutParams p=new GridLayout.LayoutParams();
+                p.width=cardWidth;p.height=px(145);p.setMargins(px(3),px(3),px(3),px(3));
+                grid.addView(tile,p);
+                if(++count>=100)break;
+            }
+            if(count==0)contents.addView(text("Nenhum filme infantil encontrado nas categorias XC.",15,Color.WHITE,false));
+        }
+        TextView foot=text("★ KIDS   •   CONTEÚDO DISPONÍVEL PELA API XC   •   IDADES NÃO PRESUMIDAS",11,0xffc0bed6,false);
+        foot.setPadding(px(14),px(4),px(4),px(4));page.addView(foot,lp(-1,27,0));
+    }
+    private void playVod(Vod item){
+        if(!kidsMode)return;
+        if(player!=null){player.release();player=null;}
+        String extension=item.extension==null||!item.extension.matches("[A-Za-z0-9]{2,5}")?"mp4":item.extension;
+        String url=DNS+"/movie/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+item.id+"."+extension;
+        player=new ExoPlayer.Builder(this).build();
+        video=new PlayerView(this);video.setUseController(true);video.setPlayer(player);
+        video.setFocusableInTouchMode(true);
+        layer=new FrameLayout(this);layer.setBackgroundColor(Color.BLACK);
+        root.addView(layer,new FrameLayout.LayoutParams(-1,-1));layer.addView(video,new FrameLayout.LayoutParams(-1,-1));
+        full=true;drawer=false;layer.requestFocus();
+        player.addListener(new Player.Listener(){
+            @Override public void onPlayerError(PlaybackException error){
+                if(kidsMode)dialog("Não foi possível reproduzir: "+error.getErrorCodeName());
+            }
+        });
+        player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.play();
+    }
     private void tvScreen(){
         root.removeAllViews();full=false;drawer=false;
         LinearLayout page=col();page.setBackgroundColor(BACK);
@@ -671,8 +864,8 @@ public final class MainActivity extends Activity {
         if(!full)return;removeDrawer();
         if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);
         root.removeView(layer);layer=null;full=false;
-        if(video!=null)preview.addView(video,new FrameLayout.LayoutParams(-1,-1));
-        preview.requestFocus();
+        if(kidsMode){if(player!=null){player.release();player=null;}if(video!=null){video.setPlayer(null);video=null;}kidsScreen();}
+        else{if(video!=null)preview.addView(video,new FrameLayout.LayoutParams(-1,-1));preview.requestFocus();}
     }
     private void logout(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
