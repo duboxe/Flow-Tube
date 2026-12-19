@@ -3,6 +3,18 @@ package br.com.duboxetv.flowiptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.ImageView;
+import android.content.SharedPreferences;
+import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Map;
+import java.util.Comparator;
+import java.util.Locale;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -41,7 +53,19 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final String DNS="http://claroplus.xyz";
     private static final int BACK=0xff091421, PANEL=0xff1b293b, CYAN=0xff00c6ff;
-    private final ExecutorService executor=Executors.newSingleThreadExecutor();
+    private final ExecutorService executor=Executors.newFixedThreadPool(3);
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final Map<String,Bitmap> icons=new LinkedHashMap<>();
+    private final Map<String,List<Ch>> channelGroups=new LinkedHashMap<>();
+    private final Set<String> favoriteIds=new HashSet<>();
+    private final List<Attempt> attempts=new ArrayList<>();
+    private int attemptIndex=0,playGeneration=0;
+    private boolean tsAllowed=true,hlsAllowed=true;
+    private Ch playingChannel;
+    private String activeTitle="",lastPlaybackError="";
+    private TextView playbackStatus,footer;
+    private FrameLayout heroContainer;
+    private Runnable playbackDeadline;
     private final List<Cat> cats=new ArrayList<>();
     private final List<Ch> channels=new ArrayList<>();
     private String user="",pass="",ext="ts",cat="all";
@@ -58,8 +82,29 @@ public final class MainActivity extends Activity {
     }
     private static final class Ch {
         final int id;
-        final String name,category;
-        Ch(int id,String name,String category){this.id=id;this.name=name;this.category=category;}
+        final String name,category,icon,directSource,groupKey;
+        Ch(int id,String name,String category,String icon,String directSource){
+            this.id=id;this.name=name;this.category=category;this.icon=icon;this.directSource=directSource;
+            this.groupKey=normalizeChannel(name);
+        }
+    }
+    private static final class Attempt {
+        final Ch channel;
+        final String format;
+        final String direct;
+        Attempt(Ch channel,String format,String direct){this.channel=channel;this.format=format;this.direct=direct;}
+    }
+    private static String normalizeChannel(String name){
+        String cleaned=name.toUpperCase(Locale.ROOT).replaceFirst("^\\s*\\d{1,4}[\\s|.:-]+","");
+        cleaned=cleaned.replaceAll("(?i)\\s*[|()\\[\\]\\-]*\\s*(ULTRA\\s*HD|FULL\\s*HD|FHD|UHD|4K|1080P|720P|HEVC|H\\.?265|H\\.?264|HD|SD|BACKUP|BKP|LOW)\\s*$","");
+        return cleaned.replaceAll("[^\\p{L}\\p{N}]+"," ").trim();
+    }
+    private static int quality(Ch c){
+        String n=c.name.toUpperCase(Locale.ROOT);
+        if(n.contains("4K")||n.contains("UHD"))return 4;
+        if(n.contains("FHD")||n.contains("FULL HD")||n.contains("1080"))return 3;
+        if(n.contains("HD")||n.contains("720"))return 2;
+        return 1;
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
@@ -141,13 +186,19 @@ public final class MainActivity extends Activity {
                 if(info==null||info.optInt("auth")!=1)throw new Exception("Acesso não autorizado");
                 if(!"Active".equalsIgnoreCase(info.optString("status","Active")))throw new Exception("Conta inativa");
                 JSONArray forms=info.optJSONArray("allowed_output_formats");
-                ext="ts";
-                if(forms!=null)for(int i=0;i<forms.length();i++)
-                    if("m3u8".equalsIgnoreCase(forms.optString(i))){ext="m3u8";break;}
+                boolean acceptTs=forms==null,acceptHls=forms==null;
+                if(forms!=null)for(int i=0;i<forms.length();i++){
+                    String fmt=forms.optString(i);
+                    if("ts".equalsIgnoreCase(fmt)||"mpegts".equalsIgnoreCase(fmt))acceptTs=true;
+                    if("m3u8".equalsIgnoreCase(fmt)||"hls".equalsIgnoreCase(fmt))acceptHls=true;
+                }
+                if(!acceptTs&&!acceptHls){acceptTs=true;acceptHls=true;}
+                final boolean gotTs=acceptTs,gotHls=acceptHls;
                 JSONArray cdata=new JSONArray(request(api("get_live_categories")));
                 JSONArray sdata=new JSONArray(request(api("get_live_streams")));
                 List<Cat> c=new ArrayList<>();List<Ch> ch=new ArrayList<>();
-                c.add(new Cat("all","★ TODOS OS CANAIS"));
+                c.add(new Cat("favorites","★ FAVORITOS"));
+                c.add(new Cat("all","▣ TODOS OS CANAIS"));
                 for(int i=0;i<cdata.length();i++){
                     JSONObject o=cdata.optJSONObject(i);
                     if(o!=null)c.add(new Cat(o.optString("category_id"),o.optString("category_name")));
@@ -155,9 +206,26 @@ public final class MainActivity extends Activity {
                 for(int i=0;i<sdata.length();i++){
                     JSONObject o=sdata.optJSONObject(i);
                     if(o!=null&&o.optInt("stream_id")>0)
-                        ch.add(new Ch(o.optInt("stream_id"),o.optString("name"),o.optString("category_id")));
+                        ch.add(new Ch(o.optInt("stream_id"),o.optString("name"),o.optString("category_id"),
+                            o.optString("stream_icon",""),o.optString("direct_source","")));
                 }
-                runOnUiThread(()->{cats.clear();cats.addAll(c);channels.clear();channels.addAll(ch);tvScreen();});
+                runOnUiThread(()->{
+                    tsAllowed=gotTs;hlsAllowed=gotHls;
+                    cats.clear();cats.addAll(c);channels.clear();channels.addAll(ch);
+                    channelGroups.clear();
+                    for(Ch stream:channels){
+                        String key=stream.category+"@"+stream.groupKey;
+                        List<Ch> list=channelGroups.get(key);
+                        if(list==null){list=new ArrayList<>();channelGroups.put(key,list);}
+                        list.add(stream);
+                    }
+                    for(List<Ch> list:channelGroups.values())
+                        list.sort((a,b)->Integer.compare(quality(b),quality(a)));
+                    favoriteIds.clear();
+                    SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
+                    favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
+                    cat="all";tvScreen();
+                });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
             }
@@ -218,26 +286,109 @@ public final class MainActivity extends Activity {
         if(count==0)channelList.addView(text("Nenhum canal nesta categoria.",18,Color.WHITE,false));
     }
     private void play(Ch ch){
-        String u=DNS+"/live/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+ch.id+"."+ext;
+        String key=ch.category+"@"+ch.groupKey;
+        List<Ch> group=channelGroups.get(key);
+        if(group==null||group.isEmpty()){group=new ArrayList<>();group.add(ch);}
+        playingChannel=ch;activeTitle=ch.name;attempts.clear();
+        // Two full rounds: current stream, alternate resolutions in the same logical group,
+        // then alternative XC format. No unrelated channel is substituted.
+        List<Ch> ordered=new ArrayList<>();ordered.add(ch);
+        for(Ch alt:group)if(alt.id!=ch.id)ordered.add(alt);
+        for(int round=0;round<2;round++){
+            for(Ch source:ordered){
+                if(!source.directSource.isEmpty()&&(source.directSource.startsWith("https://")||source.directSource.startsWith("http://")))
+                    attempts.add(new Attempt(source,"direct",source.directSource));
+                if(tsAllowed)attempts.add(new Attempt(source,"ts",null));
+                if(hlsAllowed)attempts.add(new Attempt(source,"m3u8",null));
+            }
+        }
+        attemptIndex=0;lastPlaybackError="";
+        if(subtitle!=null)subtitle.setText("▶ "+ch.name+"   •   OK para tela cheia");
+        startAttempt();
+    }
+    private void startAttempt(){
+        if(attemptIndex>=attempts.size()){
+            String label=playingChannel==null?"Canal":playingChannel.name;
+            String msg="Não foi possível abrir "+label+" após "+attempts.size()+" tentativas. "+lastPlaybackError;
+            if(playbackStatus!=null)playbackStatus.setText("Sem sinal • escolha outro canal");
+            dialog(msg);return;
+        }
+        Attempt a=attempts.get(attemptIndex++);
+        final int generation=++playGeneration;
+        if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}
         player=new ExoPlayer.Builder(this).build();
+        final ExoPlayer playing=player;
         player.addListener(new Player.Listener(){
-            @Override public void onPlayerError(PlaybackException ex){
-                runOnUiThread(()->dialog("Erro ao reproduzir "+ch.name+": "+ex.getErrorCodeName()));
+            @Override public void onPlaybackStateChanged(int state){
+                if(generation!=playGeneration)return;
+                if(state==Player.STATE_READY){
+                    if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
+                    if(playbackStatus!=null)playbackStatus.setText("AO VIVO  •  "+a.channel.name);
+                } else if(state==Player.STATE_BUFFERING){
+                    if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
+                    playbackDeadline=()->{
+                        if(generation==playGeneration&&playing.getPlaybackState()==Player.STATE_BUFFERING){
+                            lastPlaybackError="Buffer demorou mais de 18 segundos";
+                            startAttempt();
+                        }
+                    };
+                    handler.postDelayed(playbackDeadline,18000);
+                }
+            }
+            @Override public void onPlayerError(PlaybackException error){
+                if(generation!=playGeneration)return;
+                lastPlaybackError=error.getErrorCodeName();
+                startAttempt();
             }
         });
-        if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);
-        video=new PlayerView(this);video.setUseController(true);video.setControllerAutoShow(false);
+        if(video==null){
+            video=new PlayerView(this);video.setUseController(false);
+            video.setControllerAutoShow(false);
+            video.setFocusable(true);video.setOnClickListener(v->enterFullscreen());
+        }
         video.setPlayer(player);
         if(full&&layer!=null){
-            if(drawer)removeDrawer();
-            layer.removeAllViews();layer.addView(video,new FrameLayout.LayoutParams(-1,-1));
-            layer.requestFocus();
-        }else{
-            preview.removeAllViews();preview.addView(video,new FrameLayout.LayoutParams(-1,-1));
+            ViewGroup parent=(ViewGroup)video.getParent();
+            if(parent!=null)parent.removeView(video);
+            if(layer.indexOfChild(video)<0)layer.addView(video,0,new FrameLayout.LayoutParams(-1,-1));
+        }else if(preview!=null){
+            ViewGroup parent=(ViewGroup)video.getParent();
+            if(parent!=null)parent.removeView(video);
+            preview.removeAllViews();
+            preview.addView(video,new FrameLayout.LayoutParams(-1,-1));
+            addFullscreenButton();
         }
-        subtitle.setText("▶ "+ch.name+"   •   OK para tela cheia");
-        player.setMediaItem(MediaItem.fromUri(u));player.prepare();player.play();
+        if(playbackStatus!=null)playbackStatus.setText("Conectando • "+a.channel.name+" • "+a.format+" ("+attemptIndex+"/"+attempts.size()+")");
+        String url=a.direct!=null?a.direct:(DNS+"/live/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+a.channel.id+"."+a.format);
+        MediaItem.Builder item=new MediaItem.Builder().setUri(url);
+        // An HLS manifest is NOT equivalent to a raw MPEG-TS stream.
+        if("m3u8".equals(a.format)||url.toLowerCase(Locale.ROOT).contains(".m3u8"))
+            item.setMimeType("application/x-mpegURL");
+        else if("ts".equals(a.format)||url.toLowerCase(Locale.ROOT).contains(".ts"))
+            item.setMimeType("video/mp2t");
+        player.setMediaItem(item.build());
+        player.prepare();
+        player.play();
+    }
+    private void addFullscreenButton(){
+        if(preview==null||full)return;
+        Button maximize=button("⛶ TELA CHEIA",this::enterFullscreen);
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(px(150),px(46),Gravity.TOP|Gravity.RIGHT);
+        p.setMargins(px(8),px(8),px(12),px(8));preview.addView(maximize,p);
+    }
+    private void toggleFavorite(Ch ch){
+        String id=String.valueOf(ch.id);
+        if(!favoriteIds.add(id))favoriteIds.remove(id);
+        getSharedPreferences("flowiptv",MODE_PRIVATE).edit().putStringSet("fav_"+user,new HashSet<>(favoriteIds)).apply();
+        renderChannels();
+    }
+    private void confirmExit(){
+        new AlertDialog.Builder(this).setTitle("Sair do Flow IPTV Pro?")
+          .setMessage("Deseja realmente fechar o aplicativo?")
+          .setNegativeButton("NÃO",null)
+          .setPositiveButton("SIM",(d,w)->{if(player!=null){player.release();player=null;}finishAffinity();})
+          .show();
     }
     private void enterFullscreen(){
         if(video==null){dialog("Escolha um canal antes de abrir em tela cheia.");return;}
@@ -278,8 +429,9 @@ public final class MainActivity extends Activity {
         preview.requestFocus();
     }
     private void logout(){
+        if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}user="";pass="";
-        cats.clear();channels.clear();cat="all";loginScreen();
+        cats.clear();channels.clear();channelGroups.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
@@ -291,7 +443,14 @@ public final class MainActivity extends Activity {
         }
         return super.dispatchKeyEvent(e);
     }
-    @Override public void onBackPressed(){if(full)leaveFullscreen();else super.onBackPressed();}
+    @Override public void onBackPressed(){
+        if(full){if(drawer)removeDrawer();else leaveFullscreen();}
+        else confirmExit();
+    }
     @Override protected void onStop(){if(player!=null)player.pause();super.onStop();}
-    @Override protected void onDestroy(){if(player!=null)player.release();executor.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){
+        if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
+        if(player!=null)player.release();
+        executor.shutdownNow();super.onDestroy();
+    }
 }
