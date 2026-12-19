@@ -5,9 +5,31 @@ set -euo pipefail
 
 COBALT_REF="5207ad9d43b575d5f7f8aa5ff3642b4345810d0d"
 WORKDIR="$HOME/flow-tube-cobalt-native"
-PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+OUTPUT_DIR="$PROJECT_ROOT/cobalt-experimental-output"
 
-if ! command -v gclient >/dev/null || ! command -v autoninja >/dev/null; then
+if [[ "${1:-}" == "--preflight" ]]; then
+  echo "Flow Tube Cobalt native build preflight"
+  echo "Operating system: $(uname -s)"
+  echo "Work directory: $WORKDIR"
+  for tool in git python3 gclient gn autoninja java; do
+    if command -v "$tool" >/dev/null 2>&1; then
+      echo "OK: $tool"
+    else
+      echo "MISSING: $tool"
+    fi
+  done
+  df -h "$HOME" | tail -n 1
+  echo "Cobalt native builds require large amounts of disk/RAM and may need compatible Linux toolchains."
+  exit 0
+fi
+
+if [[ "$(uname -s)" != "Linux" ]]; then
+  echo "ERROR: this experimental build script requires Linux." >&2
+  exit 2
+fi
+
+if ! command -v gclient >/dev/null || ! command -v autoninja >/dev/null || ! command -v gn >/dev/null; then
   echo "ERROR: Chromium depot_tools (gclient + autoninja) missing in PATH." >&2
   exit 2
 fi
@@ -45,9 +67,13 @@ PY
 cobalt/build/gn.py -p android-arm64 -C qa --no-rbe
 autoninja -C out/android-arm64_qa cobalt/android:cobalt_apk
 
-mkdir -p "$PROJECT_ROOT/cobalt-experimental-output"
+mkdir -p "$OUTPUT_DIR"
 find out/android-arm64_qa -type f -name '*.apk' -path '*/apks/*' \
-  -exec cp -v {} "$PROJECT_ROOT/cobalt-experimental-output/" \;
+  -exec cp -v {} "$OUTPUT_DIR/" \;
 
-echo "Experimental APK output: $PROJECT_ROOT/cobalt-experimental-output"
+echo "Experimental APK output: $OUTPUT_DIR"
+if ! find "$OUTPUT_DIR" -maxdepth 1 -name '*.apk' -print -quit | grep -q .; then
+  echo "ERROR: GN/Ninja returned, but no APK was found. Check output paths." >&2
+  exit 1
+fi
 echo "This does NOT yet contain full Flow Tube branding, tested login, or verified update policy."
