@@ -18,5 +18,7 @@ jobs:
         run: |
           bash -n cobalt/build-android-arm64.sh
           bash -n cobalt/bootstrap-depot-tools.sh
+      - name: Validate native branding PNG files
+        run: python3 cobalt/check-identity.py
       - name: Print required toolchain preflight
         run: bash cobalt/build-android-arm64.sh --preflight
