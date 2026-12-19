@@ -25,7 +25,6 @@ jobs:
           command -v gclient
           command -v gn
           command -v autoninja
-          command -v curl
           command -v python3
           java -version
           df -h "$HOME"
