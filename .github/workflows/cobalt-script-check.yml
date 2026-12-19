@@ -1,6 +1,11 @@
 name: Validate Flow Tube Cobalt experiment
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'cobalt/**'
+      - '.github/workflows/cobalt-script-check.yml'
   pull_request:
     paths:
       - 'cobalt/**'
