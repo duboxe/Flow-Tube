@@ -7,7 +7,7 @@ COBALT_REF="5207ad9d43b575d5f7f8aa5ff3642b4345810d0d"
 WORKDIR="$HOME/flow-tube-cobalt-native"
 # Lower concurrency to reduce out-of-memory failures on consumer WSL machines.
 COBALT_JOBS="${FLOW_COBALT_JOBS:-2}"
-PROJECT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="$PROJECT_ROOT/cobalt-experimental-output"
 
 if [[ "${1:-}" == "--preflight" ]]; then
