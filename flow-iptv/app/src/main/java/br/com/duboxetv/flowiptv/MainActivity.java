@@ -827,38 +827,73 @@ public final class MainActivity extends Activity {
         layer.setFocusableInTouchMode(true);layer.requestFocus();
     }
     private void openDrawer(){
-        if(!full||drawer)return;drawer=true;
-        ScrollView sc=new ScrollView(this);sc.setTag("drawer");sc.setBackground(shape(0xf0192739,CYAN));
-        layer.addView(sc,new FrameLayout.LayoutParams(px(360),-1,Gravity.LEFT));
-        LinearLayout list=col();list.setPadding(px(12),px(8),px(12),px(8));sc.addView(list);
-        list.addView(text("← FLOW IPTV • CATEGORIAS",20,CYAN,true),lp(-1,59,2));
+        if(!full||drawer||kidsMode)return;
+        drawer=true;
+        LinearLayout panels=row();panels.setTag("drawer");
+        panels.setBackground(shape(0xd7091420,CYAN));
+        FrameLayout.LayoutParams whole=new FrameLayout.LayoutParams(px(480),-1,Gravity.LEFT);
+        layer.addView(panels,whole);
+        ScrollView left=new ScrollView(this);left.setBackground(shape(0xf01a2b40,0xff253b51));
+        panels.addView(left,new LinearLayout.LayoutParams(px(208),-1));
+        drawerCats=col();drawerCats.setPadding(px(6),px(8),px(5),px(8));left.addView(drawerCats);
+        TextView header=text("← CATEGORIAS",16,CYAN,true);
+        drawerCats.addView(header,lp(-1,47,2));
+        ScrollView right=new ScrollView(this);right.setBackground(shape(0xf00f1d2c,0xff2c536d));
+        panels.addView(right,new LinearLayout.LayoutParams(px(270),-1));
+        drawerChannelScroll=right;
+        drawerChannels=col();drawerChannels.setPadding(px(4),px(8),px(4),px(6));right.addView(drawerChannels);
         Button first=null;
-        for(Cat c:cats){
-            Button b=button(c.name,()->{
-                cat=c.id;removeDrawer();renderCats();renderChannels();openDrawer();
+        for(Cat item:cats){
+            Button option=button(item.name,()->{
+                cat=item.id;
+                renderCats();renderChannels();
+                showDrawerChannels(true);
             });
-            if(c.id.equals(cat))b.setBackground(shape(0xff255974,CYAN));
-            b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);b.setPadding(px(15),0,0,0);
-            list.addView(b,lp(-1,44,2));if(first==null)first=b;
+            option.setTextSize(12);option.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            option.setPadding(px(8),0,px(2),0);
+            option.setSingleLine(true);option.setEllipsize(TextUtils.TruncateAt.END);
+            option.setOnFocusChangeListener((v,focus)->option.setBackground(shape(focus||item.id.equals(cat)?0xff23586e:PANEL,focus?CYAN:0)));
+            if(item.id.equals(cat))option.setBackground(shape(0xff23586e,CYAN));
+            drawerCats.addView(option,lp(-1,43,2));
+            if(first==null||item.id.equals(cat))first=option;
         }
-        list.addView(text("CANAIS • OK PARA ASSISTIR",17,CYAN,true),lp(-1,48,2));
-        int n=0;
+        showDrawerChannels(false);
+        if(first!=null)first.requestFocus();
+    }
+    private void showDrawerChannels(boolean focusChannel){
+        if(drawerChannels==null)return;
+        drawerChannels.removeAllViews();
+        TextView heading=text("CANAIS DA CATEGORIA",14,0xff8deaff,true);
+        drawerChannels.addView(heading,lp(-1,45,3));
+        Button first=null;int count=0;
         for(List<Ch> group:channelGroups.values()){
             if(group.isEmpty())continue;
             Ch ch=group.get(0);
             if("favorites".equals(cat)){
-                boolean favorite=false;
-                for(Ch alternate:group)if(favoriteIds.contains(String.valueOf(alternate.id)))favorite=true;
-                if(!favorite)continue;
+                boolean found=false;
+                for(Ch alt:group)if(favoriteIds.contains(String.valueOf(alt.id)))found=true;
+                if(!found)continue;
             }else if(!"all".equals(cat)&&!cat.equals(ch.category))continue;
-            list.addView(button("▶ "+ch.name,()->{play(ch);removeDrawer();}),lp(-1,44,2));
-            if(++n>=85)break;
+            Button option=button(ch.name,()->{
+                if(selectedChannel!=null&&selectedChannel.id==ch.id){
+                    removeDrawer();return;
+                }
+                selectedChannel=ch;play(ch);removeDrawer();
+            });
+            option.setTextSize(12);option.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            option.setPadding(px(7),0,px(3),0);option.setMaxLines(2);
+            drawerChannels.addView(option,lp(-1,50,2));
+            if(first==null)first=option;
+            if(++count>=150)break;
         }
-        if(first!=null)first.requestFocus();
+        if(count==0)drawerChannels.addView(text("Sem canais nessa categoria",13,Color.WHITE,false));
+        if(drawerChannelScroll!=null)drawerChannelScroll.scrollTo(0,0);
+        if(focusChannel&&first!=null)first.requestFocus();
     }
     private void removeDrawer(){
         if(layer!=null){View v=layer.findViewWithTag("drawer");if(v!=null)layer.removeView(v);}
-        drawer=false;if(layer!=null)layer.requestFocus();
+        drawer=false;drawerChannels=null;drawerCats=null;drawerChannelScroll=null;
+        if(layer!=null)layer.requestFocus();
     }
     private void leaveFullscreen(){
         if(!full)return;removeDrawer();
@@ -875,10 +910,10 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN){
             int k=e.getKeyCode();
-            if(k==KeyEvent.KEYCODE_DPAD_LEFT&&!drawer){openDrawer();return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_LEFT&&!drawer&&!kidsMode){openDrawer();return true;}
             if(k==KeyEvent.KEYCODE_DPAD_RIGHT&&drawer){removeDrawer();return true;}
             if(k==KeyEvent.KEYCODE_BACK){if(drawer)removeDrawer();else leaveFullscreen();return true;}
-            if(k==KeyEvent.KEYCODE_MENU){if(drawer)removeDrawer();else openDrawer();return true;}
+            if(k==KeyEvent.KEYCODE_MENU&&!kidsMode){if(drawer)removeDrawer();else openDrawer();return true;}
         }
         return super.dispatchKeyEvent(e);
     }
