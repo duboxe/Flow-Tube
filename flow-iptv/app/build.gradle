@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'br.com.duboxetv.flowiptv'; compileSdk 35
- defaultConfig { applicationId 'br.com.duboxetv.flowiptv.testv5'; minSdk 24; targetSdk 28; versionCode 5; versionName '0.5.0-teste' }
+ defaultConfig { applicationId 'br.com.duboxetv.flowiptv.testv6'; minSdk 24; targetSdk 28; versionCode 6; versionName '0.6.0-teste' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
