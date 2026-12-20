@@ -80,6 +80,8 @@ final class SeriesScreen {
             a.runOnUiThread(()->{categories.clear();categories.addAll(cs);categoryReady=true;loading=false;if(visible())show();});
         }catch(Exception e){a.runOnUiThread(()->{loading=false;if(visible())message("Não foi possível carregar categorias: "+e.getMessage());});}});
     }
+    void savePosition(){save();}
+    private final Set<String> pending=new HashSet<>();
     private boolean showing=false;
     private boolean visible(){return showing&&!detail&&!fullscreen;}
     void show(){
@@ -115,13 +117,13 @@ final class SeriesScreen {
     private void message(String m){if(content!=null){content.addView(txt(m,15,0xffcad8e3,false),lp(-1,45,4));}}
     private List<Cat> matching(String platform){List<Cat> out=new ArrayList<>();for(Cat c:categories)if(!adult(c.name)&&(platform.isEmpty()||platformFor(c.name).equals(platform)))out.add(c);return out;}
     private void fetchCategory(String id,Runnable completion){
-        if(cache.containsKey(id)){completion.run();return;}
+        if(cache.containsKey(id)||!pending.add(id))return;
         final int started=generation;
         executor.execute(()->{try{
             JSONArray json=new JSONArray(host.get(host.api("get_series")+"&category_id="+Uri.encode(id)));List<Series> entries=new ArrayList<>();
             for(int i=0;i<json.length();i++){JSONObject o=json.optJSONObject(i);if(o==null)continue;int sid=o.optInt("series_id",0);String name=o.optString("name","");if(sid>0&&!adult(name))entries.add(new Series(sid,name,o.optString("cover",o.optString("stream_icon","")),o.optString("category_id",id)));}
-            a.runOnUiThread(()->{cache.put(id,entries);while(cache.size()>6)cache.remove(cache.keySet().iterator().next());if(started==generation&&visible())completion.run();});
-        }catch(Exception e){a.runOnUiThread(()->{if(started==generation&&visible())message("Falha ao carregar esta categoria: "+e.getMessage());});}});
+            a.runOnUiThread(()->{pending.remove(id);cache.put(id,entries);while(cache.size()>6)cache.remove(cache.keySet().iterator().next());if(started==generation&&visible())completion.run();});
+        }catch(Exception e){a.runOnUiThread(()->{pending.remove(id);if(started==generation&&visible())message("Falha ao carregar esta categoria: "+e.getMessage());});}});
     }
     private List<Series> available(){LinkedHashMap<Integer,Series> result=new LinkedHashMap<>();List<Cat> wanted;
         if(currentCategory.equals("all")||currentCategory.equals("home")||currentCategory.equals("favorites")||currentCategory.equals("resume")||currentCategory.equals("launch"))wanted=matching("");
@@ -134,10 +136,11 @@ final class SeriesScreen {
         }if(++cap>25)break;}return new ArrayList<>(result.values());
     }
     private void ensureData(){
-        if(currentCategory.matches("[0-9]+")){fetchCategory(currentCategory,this::render);return;}
+        if(currentCategory.matches("[0-9]+")){if(!cache.containsKey(currentCategory))fetchCategory(currentCategory,this::render);return;}
         String category="";
-        if(!currentPlatform.isEmpty()){for(Cat c:matching(currentPlatform))if(!cache.containsKey(c.id)){category=c.id;break;}}
-        else{for(Cat c:categories)if(!adult(c.name)&&!cache.containsKey(c.id)){category=c.id;break;}}
+        if(!currentPlatform.isEmpty()){for(Cat c:matching(currentPlatform))if(!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
+        else {int loaded=0;for(Cat c:categories)if(cache.containsKey(c.id))loaded++;if(loaded>=2)return;
+            for(Cat c:categories)if(!adult(c.name)&&!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
         if(!category.isEmpty()){String target=category;fetchCategory(target,this::render);}
     }
     private void render(){
