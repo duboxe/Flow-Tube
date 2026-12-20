@@ -483,11 +483,14 @@ public final class MainActivity extends Activity {
                 ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 tile.addView(cover,new LinearLayout.LayoutParams(-1,Math.round(cardWidth*1.38f)));
                 if(count<100)loadMovieArt(cover,m.poster);
+                String producer=normalizeProvider(m.name);for(Cat studioCat:kidsCategories)if(studioCat.id.equals(m.category)){producer+=" "+normalizeProvider(studioCat.name);break;}
+                String studioLabel="";if(producer.contains("DREAMWORKS"))studioLabel="DREAMWORKS";else if(producer.contains("PIXAR"))studioLabel="PIXAR";else if(producer.contains("DISNEY")||producer.contains("MICKEY"))studioLabel="DISNEY";else if(producer.contains("NICK")||producer.contains("BOB ESPONJA"))studioLabel="NICKELODEON";else if(producer.contains("CARTOON"))studioLabel="CARTOON NETWORK";else if(producer.contains("BARBIE"))studioLabel="BARBIE";else if(producer.contains("PEPPA"))studioLabel="PEPPA PIG";else if(producer.contains("PATRULHA"))studioLabel="PATRULHA CANINA";else if(producer.contains("GALINHA PINTADINHA"))studioLabel="GALINHA PINTADINHA";else if(producer.contains("MUNDO BITA"))studioLabel="MUNDO BITA";else if(producer.contains("BLUEY"))studioLabel="BLUEY";else if(producer.contains("POCOYO"))studioLabel="POCOYO";
+                if(!studioLabel.isEmpty()){TextView studio=text("★ "+studioLabel,10,0xffffdf60,true);studio.setMaxLines(1);studio.setEllipsize(TextUtils.TruncateAt.END);studio.setPadding(px(5),0,px(4),0);tile.addView(studio,lp(-1,20,0));}
                 TextView name=text(m.name,11,Color.WHITE,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
                 name.setPadding(px(5),px(3),px(4),px(1));
                 tile.addView(name,lp(-1,42,0));
                 GridLayout.LayoutParams p=new GridLayout.LayoutParams();
-                p.width=cardWidth;p.height=px(Math.round(cardWidth*1.38f)+50);p.setMargins(px(3),px(3),px(3),px(3));
+                p.width=cardWidth;p.height=px(Math.round(cardWidth*1.38f)+70);p.setMargins(px(3),px(3),px(3),px(3));
                 grid.addView(tile,p);
                 if(++count>=100)break;
             }
