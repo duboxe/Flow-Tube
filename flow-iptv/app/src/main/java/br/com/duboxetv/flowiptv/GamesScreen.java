@@ -156,7 +156,7 @@ final class GamesScreen {
       filterList.addView(b,lp(-1,55,2));if(++n>=30)break;
     }
   }
-  private String get(String url)throws Exception{
+  private static String get(String url)throws Exception{
     HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
     c.setConnectTimeout(9000);c.setReadTimeout(16000);
     c.setRequestProperty("Accept","application/json");
@@ -262,6 +262,8 @@ final class GamesScreen {
     m.display=m.live?"🔴 AO VIVO":m.finished?"✓ FINALIZADO":(m.time.isEmpty()?m.status:m.time);
     return m;
   }
+  private static volatile String prefetched;
+  static void preload(){try{prefetched=get(DEFAULT_SOURCE);}catch(Exception ignored){prefetched=null;}}
   private void load(){
     if(status==null)return;
     int g=++generation;
@@ -270,7 +272,7 @@ final class GamesScreen {
     executor.execute(()->{
       List<Match> loaded=new ArrayList<>();String error=null;
       try{
-        String text=get(endpoint);
+        String text=prefetched;prefetched=null;if(text==null)text=get(endpoint);
         String trimmed=text.replace("\uFEFF","").trim();
         Object parsed=trimmed.startsWith("[")?new JSONArray(trimmed):new JSONObject(trimmed);
         JSONArray array=findGames(parsed,0);
