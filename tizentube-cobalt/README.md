@@ -45,6 +45,20 @@ O arquivo recebido `tizentube2.0.2(2).apk` foi inspecionado localmente (manifest
 
 Consequência: este APK 2.0.2 pode ser usado apenas como teste inicial em aparelho que aceite apps ARM32. Uma TV Box ARM64-only não será compatível com esse binário. Para a avaliação, preferir também o release oficial 2.0.3 ARM64 quando o dispositivo suportar 64 bits. O APK 2.0.2 enviado não deve ser considerado o candidato final de distribuição.
 
+
+## 3.2 Teste manual informado — TV Box ARM32
+
+Em 20/12/2026, o usuário confirmou que a versão ARM32 **abriu** no dispositivo de teste.
+
+- [x] Inicialização / abertura do aplicativo ARM32 confirmada pelo usuário.
+- [ ] Navegação completa com controle remoto.
+- [ ] Busca e teclado virtual.
+- [ ] Login e reprodução de vídeo.
+- [ ] Áudio, fullscreen e retorno após suspensão.
+- [ ] Estabilidade após fechar e abrir novamente.
+
+Este resultado confirma somente a inicialização no dispositivo ARM32 testado; não comprova ainda todos os recursos nem compatibilidade universal com TV Boxes.
+
 ## 4. Diferença crítica encontrada no experimento Cobalt existente
 
 O script `cobalt/build-android-arm64.sh` atual faz checkout de `https://github.com/youtube/cobalt.git` em uma revisão fixada. Isso compila Cobalt upstream, não o fork `reisxd/TizenTubeCobalt` v2.0.3. Logo, esse script não deve ser tratado como pipeline capaz de produzir os recursos TizenTube (adblock, SponsorBlock, DeArrow, app local e integrações).
