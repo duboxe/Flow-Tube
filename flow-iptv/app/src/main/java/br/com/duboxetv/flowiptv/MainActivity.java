@@ -179,6 +179,7 @@ public final class MainActivity extends Activity {
         if(isFinishing())return;
         new AlertDialog.Builder(this).setTitle("Flow IPTV Pro").setMessage(msg).setPositiveButton("OK",null).show();
     }
+    private boolean manualLogout=false;
     private void loginScreen(){
         root.removeAllViews();full=false;drawer=false;
         LinearLayout box=col();box.setPadding(px(28),px(20),px(28),px(20));
@@ -192,8 +193,12 @@ public final class MainActivity extends Activity {
         password.setBackground(shape(0xff19263d,0xff4988c5));password.setPadding(px(15),0,px(15),0);password.setHint("Senha");password.setHintTextColor(0xffcccccc);
         password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         box.addView(password,lp(-1,55,3));
+        SharedPreferences savedLogin=getSharedPreferences("flow_login_local",MODE_PRIVATE);
+        username.setText(savedLogin.getString("user",""));
+        password.setText(savedLogin.getString("pass",""));
         loginStatus=text("Informe usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,35,3));
         Button enter=button("Entrar",this::connect);enter.setBackground(shape(0xff145bc9,CYAN));box.addView(enter,lp(-1,56,3));username.requestFocus();
+        if(!manualLogout&&!username.getText().toString().isEmpty()&&!password.getText().toString().isEmpty())handler.post(this::connect);
     }
     private String api(String action){
         Uri.Builder b=Uri.parse(DNS+"/player_api.php").buildUpon()
@@ -227,6 +232,8 @@ public final class MainActivity extends Activity {
                 JSONObject info=login.optJSONObject("user_info");
                 if(info==null||info.optInt("auth")!=1)throw new Exception("Acesso não autorizado");
                 if(!"Active".equalsIgnoreCase(info.optString("status","Active")))throw new Exception("Conta inativa");
+                getSharedPreferences("flow_login_local",MODE_PRIVATE).edit().putString("user",u).putString("pass",p).apply();
+                manualLogout=false;
                 JSONArray forms=info.optJSONArray("allowed_output_formats");
                 boolean acceptTs=forms==null,acceptHls=forms==null;
                 if(forms!=null)for(int i=0;i<forms.length();i++){
@@ -740,6 +747,7 @@ public final class MainActivity extends Activity {
                 if(idx==4)kidsScreen();
                 else if(idx==1)openGames();
                 else if(idx==2)openMovies();
+                else if(idx==3)openSeries();
                 else if(idx==0)tvScreen();
                 else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
             });
@@ -1443,6 +1451,7 @@ public final class MainActivity extends Activity {
         else{if(video!=null){video.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM);preview.addView(video,new FrameLayout.LayoutParams(-1,-1));}preview.requestFocus();}
     }
     private void logout(){
+        manualLogout=true;
         if(seriesScreen!=null){seriesScreen.stop();seriesScreen=null;}
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         if(player!=null){player.release();player=null;}user="";pass="";movieReady=false;movies.clear();movieCats.clear();
