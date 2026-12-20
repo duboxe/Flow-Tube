@@ -203,7 +203,7 @@ public final class MainActivity extends Activity {
     }
     private String request(String u)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
-        c.setConnectTimeout(12000);c.setReadTimeout(25000);c.setRequestProperty("Accept","application/json");
+        c.setConnectTimeout(12000);c.setReadTimeout(60000);c.setRequestProperty("Accept","application/json");
         try{
             int status=c.getResponseCode();
             if(status<200||status>=300)throw new Exception("API respondeu HTTP "+status);
@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
                     if("m3u8".equalsIgnoreCase(fmt)||"hls".equalsIgnoreCase(fmt))acceptHls=true;
                 }
                 if(!acceptTs&&!acceptHls){acceptTs=true;acceptHls=true;}
-                final boolean gotTs=acceptTs,gotHls=acceptHls;
+                final boolean gotTs=true,gotHls=true;
                 JSONArray cdata=new JSONArray(request(api("get_live_categories")));
                 JSONArray sdata=new JSONArray(request(api("get_live_streams")));
                 List<Cat> c=new ArrayList<>();List<Ch> ch=new ArrayList<>();
@@ -251,6 +251,8 @@ public final class MainActivity extends Activity {
                         ch.add(new Ch(o.optInt("stream_id"),o.optString("name"),o.optString("category_id"),
                             o.optString("stream_icon",""),o.optString("direct_source","")));
                 }
+                runOnUiThread(()->loginStatus.setText("Preparando catálogo de filmes..."));
+                try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoadError=e.getClass().getSimpleName();});}
                 runOnUiThread(()->{
                     tsAllowed=gotTs;hlsAllowed=gotHls;
                     cats.clear();cats.addAll(c);channels.clear();channels.addAll(ch);
@@ -477,19 +479,31 @@ public final class MainActivity extends Activity {
     private SharedPreferences moviePrefs(){return getSharedPreferences("movies_"+user.hashCode(),MODE_PRIVATE);}
     private void saveMovie(){if(activeMovie!=null&&player!=null)moviePrefs().edit().putLong("pos_"+activeMovie.id,player.getCurrentPosition()).apply();}
     private void stopMovie(){saveMovie();activeMovie=null;movieGeneration++;if(player!=null){player.release();player=null;}video=null;}
+    private boolean movieReady=false;
+    private String movieLoadError="";
+    private void preloadMovies() throws Exception {
+        JSONArray cs=new JSONArray(request(api("get_vod_categories")));
+        List<Cat> cc=new ArrayList<>();List<Vod> mm=new ArrayList<>();Set<Integer> seen=new HashSet<>();
+        int failures=0;
+        for(int i=0;i<cs.length();i++){
+            JSONObject o=cs.optJSONObject(i);if(o==null)continue;
+            String id=o.optString("category_id");if(id.isEmpty())continue;
+            cc.add(new Cat(id,o.optString("category_name")));
+            final int progress=i+1;runOnUiThread(()->loginStatus.setText("Carregando filmes: "+progress+"/"+cs.length()));
+            try{
+                JSONArray ms=new JSONArray(request(api("get_vod_streams")+"&category_id="+Uri.encode(id)));
+                for(int j=0;j<ms.length();j++){JSONObject v=ms.optJSONObject(j);if(v!=null&&v.optInt("stream_id")>0&&seen.add(v.optInt("stream_id")))mm.add(new Vod(v.optInt("stream_id"),v.optString("name"),v.optString("category_id",id),v.optString("stream_icon"),v.optString("container_extension","mp4")));}
+            }catch(Exception e){failures++;}
+        }
+        if(mm.isEmpty()&&failures>0)throw new Exception("API VOD indisponível");
+        final int failed=failures;
+        runOnUiThread(()->{movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
+    }
     private void openMovies(){
-        stopMovie();if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
-        currentSection=2;kidsMode=false;full=false;drawer=false;
-        root.removeAllViews();TextView loading=text("Carregando filmes do servidor XC...",22,Color.WHITE,true);loading.setGravity(Gravity.CENTER);root.addView(loading,new FrameLayout.LayoutParams(-1,-1));
-        int gen=movieGeneration;
-        executor.execute(()->{try{
-            JSONArray cs=new JSONArray(request(api("get_vod_categories")));
-            JSONArray ms=new JSONArray(request(api("get_vod_streams")));
-            List<Cat> cc=new ArrayList<>();List<Vod> mm=new ArrayList<>();
-            for(int i=0;i<cs.length();i++){JSONObject o=cs.optJSONObject(i);if(o!=null)cc.add(new Cat(o.optString("category_id"),o.optString("category_name")));}
-            for(int i=0;i<ms.length();i++){JSONObject o=ms.optJSONObject(i);if(o!=null&&o.optInt("stream_id")>0)mm.add(new Vod(o.optInt("stream_id"),o.optString("name"),o.optString("category_id"),o.optString("stream_icon"),o.optString("container_extension","mp4")));}
-            runOnUiThread(()->{if(currentSection!=2||gen!=movieGeneration)return;movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieScreen();});
-        }catch(Exception e){runOnUiThread(()->{if(currentSection==2&&gen==movieGeneration){loading.setText("Falha ao carregar filmes. Voltar para TV.");loading.setFocusable(true);loading.setOnClickListener(v->tvScreen());loading.requestFocus();}});}});
+        if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
+        playGeneration++;
+        if(movieReady){movieScreen();return;}
+        dialog("Catálogo de filmes indisponível. "+movieLoadError+" Entre novamente para atualizar.");
     }
     private void movieScreen(){
         stopMovie();currentSection=2;full=false;root.removeAllViews();
@@ -1107,6 +1121,7 @@ public final class MainActivity extends Activity {
         if(attemptIndex>=attempts.size()){
             String label=playingChannel==null?"Canal":playingChannel.name;
             String msg="Não foi possível abrir "+label+" após "+attempts.size()+" tentativas. "+lastPlaybackError;
+            if(player!=null){player.release();player=null;}
             if(playbackStatus!=null)playbackStatus.setText("Sem sinal • escolha outro canal");
             dialog(msg);return;
         }
@@ -1128,6 +1143,8 @@ public final class MainActivity extends Activity {
                 if(state==Player.STATE_READY){
                     if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
                     if(playbackStatus!=null)playbackStatus.setText("AO VIVO  •  "+a.channel.name+(attemptIndex>1?"  •  fonte recuperada":""));
+                } else if(state==Player.STATE_ENDED){
+                    handler.post(()->{if(generation==playGeneration)startAttempt();});
                 } else if(state==Player.STATE_BUFFERING){
                     if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
                     playbackDeadline=()->{
@@ -1147,7 +1164,7 @@ public final class MainActivity extends Activity {
             @Override public void onPlayerError(PlaybackException error){
                 if(generation!=playGeneration)return;
                 lastPlaybackError=error.getErrorCodeName();
-                startAttempt();
+                handler.post(()->{if(generation==playGeneration)startAttempt();});
             }
         });
         if(video==null){
@@ -1306,7 +1323,7 @@ public final class MainActivity extends Activity {
     }
     private void logout(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
-        if(player!=null){player.release();player=null;}user="";pass="";
+        if(player!=null){player.release();player=null;}user="";pass="";movieReady=false;movies.clear();movieCats.clear();
         cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();schedules.clear();schedulePending.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
