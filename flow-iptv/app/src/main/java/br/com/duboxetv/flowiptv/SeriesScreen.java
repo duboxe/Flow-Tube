@@ -91,6 +91,7 @@ final class SeriesScreen {
     private boolean adult(String name){return normalize(name).matches(".*(ADULTO|ADULT|XXX|PORN|EROTIC).*");}
     private boolean categoryAllowed(Cat c){String n=normalize(c.name);if(adult(c.name))return false;
         if(n.contains("NOVELA")&&!n.contains("BRASIL")&&!n.contains("GLOBO")&&!n.contains("RECORD")&&!n.contains("SBT"))return false;
+        if(mode.equals("kids"))return n.contains("KIDS")||n.contains("INFANTIL")||n.contains("DESENHO")||n.contains("ANIMACAO")||n.contains("CRIANC")||n.contains("CARTOON");
         if(mode.equals("anime"))return n.contains("ANIME")||n.contains("ANIMACAO");
         if(mode.equals("dorama"))return n.contains("DORAMA");
         return !n.contains("ANIME")&&!n.contains("ANIMACAO")&&!n.contains("DORAMA");}
@@ -115,7 +116,7 @@ final class SeriesScreen {
         LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff101113);top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
         LinearLayout brand=col();brand.addView(txt("◆ FLOW IPTV",15,CYAN,true));brand.addView(txt("Dev. Du Boxe TV",9,0xffd3d3d3,false));top.addView(brand,lp(155,-1,0));
         String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
-        int activeTab=mode.equals("anime")?5:mode.equals("dorama")?6:3;
+        int activeTab=mode.equals("kids")?4:mode.equals("anime")?5:mode.equals("dorama")?6:3;
         for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==activeTab)return;close();host.navigate(ix);});if(i==activeTab)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
         top.addView(button("⌕",this::search),lp(34,39,1));
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
@@ -124,7 +125,7 @@ final class SeriesScreen {
         ScrollView right=new ScrollView(a);seriesScroll=right;right.setFillViewport(false);right.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{if(postersGrid!=null&&loadedPosters<displayedSeries.size()&&y>=content.getHeight()-right.getHeight()-px(300))appendPosters(12);});body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         content=col();content.setPadding(px(8),0,px(2),0);right.addView(content);
         page.addView(txt("● XC ONLINE     •     SÉRIES DO SERVIDOR     •     ◀ ▶ PLATAFORMAS     •     OK SELECIONAR",11,0xff98c4d6,false),lp(-1,28,0));
-        menu.addView(txt(mode.equals("anime")?"⚡ ANIMES":mode.equals("dorama")?"💗 DORAMAS":"★ MEUS FAVORITOS",15,0xffe8ebef,true),lp(-1,40,2));
+        menu.addView(txt(mode.equals("kids")?"⭐ SÉRIES KIDS":mode.equals("anime")?"⚡ ANIMES":mode.equals("dorama")?"💗 DORAMAS":"★ MEUS FAVORITOS",15,0xffe8ebef,true),lp(-1,40,2));
         menu.addView(button("⌕ BUSCAR SÉRIES",this::search),lp(-1,45,2));
         menu.addView(button("★ FAVORITOS",()->select("favorites","")),lp(-1,45,2));
         menu.addView(button("▣ TODAS AS SÉRIES",()->select("all","")),lp(-1,45,2));
@@ -242,11 +243,12 @@ final class SeriesScreen {
         if(hero==null){for(List<Series> list:cache.values()){if(!list.isEmpty()){hero=list.get(0);break;}}}
         if(hero!=null)hero(content,hero);
         else message("Aguardando séries do servidor...");
-        content.addView(txt(mode.equals("anime")?"ANIMES POR CATEGORIA":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES POR PLATAFORMA (STREAMING)",14,0xffebf1fa,true),lp(-1,36,2));
+        content.addView(txt(mode.equals("kids")?"DESENHOS E SÉRIES INFANTIS":mode.equals("anime")?"ANIMES POR CATEGORIA":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES POR PLATAFORMA (STREAMING)",14,0xffebf1fa,true),lp(-1,36,2));
         GridLayout brands=new GridLayout(a);brands.setColumnCount(7);content.addView(brands,lp(-1,-2,0));
         selectedPlatformTile=null;
         for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];
             if(mode.equals("series")&&(platform.equals("ANIMES")||platform.equals("ANIMAÇÃO")||platform.equals("DORAMA")))continue;
+            if(mode.equals("kids")&&!(platform.equals("ANIMAÇÃO")||platform.equals("DISNEY")||platform.equals("NETFLIX")))continue;
             if(mode.equals("anime")&&!(platform.equals("ANIMES")||platform.equals("ANIMAÇÃO")))continue;
             if(mode.equals("dorama")&&!platform.equals("DORAMA"))continue;
             boolean matched=!matching(platform).isEmpty();
@@ -265,7 +267,7 @@ final class SeriesScreen {
         if(currentCategory.equals("home")){List<Series> all=available();if(!all.isEmpty())Collections.shuffle(all,new Random(73));show=all;}
         LinearLayout searchRow=row();searchRow.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(searchRow,lp(-1,48,3));
-        TextView sectionLabel=txt(currentPlatform.isEmpty()?(mode.equals("anime")?"ANIMES DISPONÍVEIS":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES DISPONÍVEIS"):currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true);
+        TextView sectionLabel=txt(currentPlatform.isEmpty()?(mode.equals("kids")?"DESENHOS DISPONÍVEIS":mode.equals("anime")?"ANIMES DISPONÍVEIS":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES DISPONÍVEIS"):currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true);
         searchRow.addView(sectionLabel,new LinearLayout.LayoutParams(0,px(43),1));
         EditText searchField=new EditText(a);
         searchField.setSingleLine(true);searchField.setTextSize(13);searchField.setTextColor(Color.WHITE);
@@ -341,8 +343,25 @@ final class SeriesScreen {
             });
         }catch(Exception e){a.runOnUiThread(()->{if(stamp==generation)description.setText("Não foi possível carregar episódios: "+e.getMessage());});}});
     }
-    private void resume(Series series,Episode e){selectedEpisode=e;lastFocusedEpisodeId=e.id;long pos=prefs().getLong("episode_"+e.id,0);if(pos<10000){play(series,e,0);return;}
-        final AlertDialog dlg=new AlertDialog.Builder(a).setTitle("Continuar assistindo?").setMessage("Começar a partir de "+(pos/60000)+" min. Continuando em 5 segundos.").setPositiveButton("Continuar",(d,w)->play(series,e,pos)).setNegativeButton("Do início",(d,w)->play(series,e,0)).create();dlg.show();handler.postDelayed(()->{if(dlg.isShowing()){dlg.dismiss();play(series,e,pos);}},5000);
+    private void resume(Series series,Episode e){
+        selectedEpisode=e;lastFocusedEpisodeId=e.id;
+        long pos=prefs().getLong("episode_"+e.id,0);
+        if(pos<10000){play(series,e,0);return;}
+        final android.app.Dialog dlg=new android.app.Dialog(a);
+        LinearLayout panel=col();panel.setPadding(px(23),px(15),px(23),px(22));
+        panel.setBackground(bg(0xff192039,0xff435a72));
+        TextView title=txt("Continuar assistindo?",22,Color.WHITE,true);title.setGravity(Gravity.CENTER);panel.addView(title,lp(-1,52,0));
+        TextView where=txt("Começar a partir de: "+String.format(Locale.ROOT,"%02d:%02d",pos/60000,(pos/1000)%60),16,Color.WHITE,false);
+        where.setGravity(Gravity.CENTER);panel.addView(where,lp(-1,43,0));
+        TextView countdown=txt("5",29,0xffffb640,true);countdown.setGravity(Gravity.CENTER);panel.addView(countdown,lp(-1,57,0));
+        LinearLayout actions=row();panel.addView(actions,lp(-1,53,0));
+        Button reset=button("Começar do início",()->{dlg.dismiss();play(series,e,0);});
+        Button cont=button("Continuar",()->{dlg.dismiss();play(series,e,pos);});
+        LinearLayout.LayoutParams btnParams=new LinearLayout.LayoutParams(0,px(50),1);
+        actions.addView(reset,btnParams);actions.addView(cont,new LinearLayout.LayoutParams(0,px(50),1));
+        dlg.setContentView(panel);dlg.show();dlg.getWindow().setBackgroundDrawableResource(android.R.color.transparent);dlg.getWindow().setLayout(px(450),-2);cont.requestFocus();
+        for(int i=1;i<=5;i++){final int left=5-i;handler.postDelayed(()->{if(!dlg.isShowing())return;
+            if(left==0){dlg.dismiss();play(series,e,pos);}else countdown.setText(String.valueOf(left));},i*1000L);}
     }
     private void play(Series s,Episode e,long position){
         save();if(player!=null)player.release();selected=s;selectedEpisode=e;
@@ -372,7 +391,7 @@ final class SeriesScreen {
     void back(){if(fullscreen){save();handler.removeCallbacks(saveProgress);if(player!=null){player.release();player=null;}fullscreen=false;
         if(playerOverlay!=null&&playerOverlay.getParent()!=null)root.removeView(playerOverlay);
         if(selected!=null)details(selected);else show();
-    }else if(detail){restoreFocus=true;show();}else host.navigate(0);}
+    }else if(detail){restoreFocus=true;show();}else host.navigate(mode.equals("kids")?4:0);}
     void stop(){showing=false;generation++;searchGeneration++;searching=false;save();handler.removeCallbacks(saveProgress);if(player!=null){player.release();player=null;}fullscreen=false;detail=false;}
     void close(){stop();}
 }
