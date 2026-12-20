@@ -3,6 +3,12 @@ package br.com.duboxetv.flowiptv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
@@ -143,6 +149,17 @@ final class SeriesScreen {
             for(Cat c:categories)if(!adult(c.name)&&!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
         if(!category.isEmpty()){String target=category;fetchCategory(target,this::render);}
     }
+    private void brandArt(LinearLayout tile,String platform){
+        String file="";
+        if(platform.equals("NETFLIX"))file="netflix";else if(platform.equals("DISNEY"))file="disney";else if(platform.equals("PRIME VIDEO"))file="prime";else if(platform.equals("APPLE TV"))file="apple";else if(platform.equals("GLOBOPLAY"))file="globoplay";
+        if(file.isEmpty()){TextView name=txt(platform,platform.length()>10?13:18,Color.WHITE,true);name.setGravity(Gravity.CENTER);tile.addView(name,new LinearLayout.LayoutParams(-1,px(77)));return;}
+        ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setAdjustViewBounds(false);tile.addView(image,new LinearLayout.LayoutParams(-1,px(77)));
+        try(InputStream input=a.getAssets().open("series_"+file+".webp.b64");ByteArrayOutputStream output=new ByteArrayOutputStream()){
+            byte[] buf=new byte[2048];int n;while((n=input.read(buf))!=-1)output.write(buf,0,n);
+            byte[] bytes=Base64.decode(output.toByteArray(),Base64.DEFAULT);Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+            if(bitmap!=null)image.setImageBitmap(bitmap);
+        }catch(Exception e){TextView fallback=txt(platform,15,Color.WHITE,true);fallback.setGravity(Gravity.CENTER);tile.removeView(image);tile.addView(fallback,new LinearLayout.LayoutParams(-1,px(77)));}
+    }
     private void render(){
         if(content==null||!visible())return;content.removeAllViews();firstCard=null;
         if(!categoryReady){message("Carregando categorias de séries do servidor...");return;}
@@ -156,7 +173,7 @@ final class SeriesScreen {
         for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];boolean matched=!matching(platform).isEmpty();
             if(!matched)continue;
             LinearLayout tile=col();tile.setPadding(px(5),px(5),px(5),px(5));tile.setBackground(bg(brandColors[i],currentPlatform.equals(platform)?CYAN:0xff3b5267));tile.setFocusable(true);tile.setOnFocusChangeListener((v,f)->tile.setForeground(f?bg(0x00000000,CYAN):null));
-            TextView logo=txt(platform,platform.length()>10?13:18,Color.WHITE,true);logo.setGravity(Gravity.CENTER);tile.addView(logo,new LinearLayout.LayoutParams(-1,px(77)));
+            brandArt(tile,platform);
             TextView title=txt(platform+" SÉRIES",11,Color.WHITE,true);title.setGravity(Gravity.CENTER);tile.addView(title,lp(-1,30,0));
             tile.setOnClickListener(v->{List<Cat> m=matching(platform);if(!m.isEmpty())select(m.get(0).id,platform);});
             GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(126);p.height=px(116);p.setMargins(px(4),px(4),px(4),px(4));brands.addView(tile,p);
