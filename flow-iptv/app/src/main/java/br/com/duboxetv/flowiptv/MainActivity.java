@@ -502,6 +502,9 @@ public final class MainActivity extends Activity {
         kidsInline.setHint("Buscar nome...");kidsInline.setBackground(shape(0xff19314a,CYAN));
         kidsSearchLine.addView(kidsInline,lp(190,38,2));
         kidsSearchLine.addView(button("⌕ BUSCAR",()->{kidSearch=kidsInline.getText().toString().trim();kidsScreen();}),lp(90,40,1));
+        kidsSearchLine.addView(button("LIMPAR",()->{kidSearch="";kidsInline.setText("");kidsScreen();}),lp(85,40,1));
+        kidsInline.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        kidsInline.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){kidSearch=kidsInline.getText().toString().trim();kidsScreen();return true;}return false;});
         ScrollView contentScroll=new ScrollView(this);
         main.addView(contentScroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout contents=col();contentScroll.addView(contents);
