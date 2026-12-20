@@ -388,7 +388,7 @@ public final class MainActivity extends Activity {
         if(player!=null){player.release();player=null;}
         if(video!=null){video.setPlayer(null);video=null;}
         root.removeAllViews();
-        LinearLayout page=col();page.setBackgroundColor(0xff0d1522);
+        LinearLayout page=col();page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff083b4b,0xff126b70,0xff0d1522}));
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout top=row();top.setPadding(px(8),px(5),px(8),px(5));
         top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff151e2d);
@@ -423,11 +423,11 @@ public final class MainActivity extends Activity {
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout kidsSide=new FrameLayout(this);
         body.addView(kidsSide,new LinearLayout.LayoutParams(px(225),-1));
-        kidsSide.setBackground(shape(0xff26365d,0xffffcc6a));
-        ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0x661b2536,0xffffcc6a));
+        kidsSide.setBackground(shape(0xff174b50,0xff72ead0));
+        ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0xff15505a,0xff72ead0));
         kidsSide.addView(menuScroll,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(6),px(8),px(6),px(9));menuScroll.addView(menu);
-        menu.addView(text("⭐ KIDS • CATEGORIAS",14,0xffffdf60,true),lp(-1,41,3));
+        menu.addView(text("🧸 FLOW KIDS • AVENTURAS",14,0xffa6fff0,true),lp(-1,41,3));
         menu.addView(button("⌕ BUSCAR POR NOME",this::kidsSearchDialog),lp(-1,45,2));
         menu.addView(button("📺 SÉRIES E DESENHOS XC",this::openKidsSeries),lp(-1,45,2));
         menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidProducer="";kidSearch="";kidsScreen();}),lp(-1,45,2));
@@ -474,27 +474,7 @@ public final class MainActivity extends Activity {
             p.setMargins(px(5),px(5),px(5),px(5));bannerArt.addView(featurePoster,p);
             loadMovieArt(featurePoster,featured.poster);
         }
-        main.addView(text("SELECIONE POR FAIXA DE IDADE",14,0xffdbe4f8,true),lp(-1,31,1));
-        LinearLayout bands=row();main.addView(bands,lp(-1,80,0));
-        String[] ages={"0 A 3 ANOS","4 A 6 ANOS","7 A 9 ANOS","10 A 12 ANOS","LIVRE PARA TODOS"};
-        for(int i=0;i<ages.length;i++){
-            final int age=i;
-            Button b=button(ages[i],()->{
-                if(age==4){currentKidCategory="age:LIVRE";kidsScreen();return;}
-                // Age-band selection is only possible if the XC category itself declares an age.
-                String token=age==0?"0 A 3":age==1?"4 A 6":age==2?"7 A 9":"10 A 12";
-                for(Cat c:kidsCategories)if(c.name.toUpperCase(Locale.ROOT).contains(token)){
-                    currentKidCategory="age:"+normalizeProvider(token);kidsScreen();return;
-                }
-                currentKidCategory="age:"+normalizeProvider(token);kidsScreen();
-            });
-            b.setTextColor(0xff101827);b.setTextSize(11);b.setBackground(shape(kidColor(i),0));
-            b.setOnFocusChangeListener((v,focused)->{b.setBackground(shape(kidColor(age),focused?Color.WHITE:0));b.setElevation(focused?px(8):0);});
-            LinearLayout.LayoutParams band=new LinearLayout.LayoutParams(0,px(71),1);
-            band.setMargins(px(3),px(2),px(3),px(2));bands.addView(b,band);
-            String selectedAge=age==4?"LIVRE":age==0?"0 A 3":age==1?"4 A 6":age==2?"7 A 9":"10 A 12";
-            if(currentKidCategory.equals("age:"+normalizeProvider(selectedAge)))b.post(()->b.requestFocus());
-        }
+        main.addView(text("🌈 ESCOLHA SEU DESENHO FAVORITO",15,0xffffdf60,true),lp(-1,34,2));
         LinearLayout kidsSearchLine=row();kidsSearchLine.setGravity(Gravity.CENTER_VERTICAL);
         main.addView(kidsSearchLine,lp(-1,45,1));
         kidsSearchLine.addView(text("FILMES E DESENHOS DISPONÍVEIS",14,0xffdbe4f8,true),new LinearLayout.LayoutParams(0,px(42),1));
