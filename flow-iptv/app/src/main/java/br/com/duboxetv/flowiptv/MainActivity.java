@@ -588,7 +588,7 @@ public final class MainActivity extends Activity {
         executor.execute(()->{try{JSONObject o=new JSONObject(request(api("get_vod_info")+"&vod_id="+v.id)).optJSONObject("info");if(o==null)return;JSONArray backs=o.optJSONArray("backdrop_path");String backdrop=backs==null?o.optString("backdrop_path",""):backs.optString(0,"");String synopsis=o.optString("plot",o.optString("description",""));String meta=o.optString("genre")+"  •  "+o.optString("duration")+"  •  ★ "+o.optString("rating");runOnUiThread(()->{if(hero.isAttachedToWindow()){desc.setText(meta+"\n"+synopsis);if(!backdrop.isEmpty()&&!backdrop.equals("null"))loadMovieArt(art,backdrop);}});}catch(Exception ignored){}});
     }
     private void movieShelf(LinearLayout content,String label,List<Vod> items,int limit){
-        content.addView(text(label,15,Color.WHITE,true),lp(-1,30,4));GridLayout grid=new GridLayout(this);grid.setColumnCount(6);content.addView(grid);int count=0;int width=Math.max(px(70),(getResources().getDisplayMetrics().widthPixels-px(240))/6-px(8));
+        if(!label.isEmpty())content.addView(text(label,15,Color.WHITE,true),lp(-1,30,4));GridLayout grid=new GridLayout(this);grid.setColumnCount(6);content.addView(grid);int count=0;int width=Math.max(px(70),(getResources().getDisplayMetrics().widthPixels-px(240))/6-px(8));
         for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setPadding(px(3),px(3),px(3),px(3));card.setOnFocusChangeListener((w,b)->{w.setForeground(b?shape(0x00000000,0xff00e5ff):null);if(b)lastMovieFocusedId=v.id;});ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setTag(v.id);if(restoreMovieFocus&&lastMovieFocusedId==v.id){restoreMovieFocus=false;card.post(card::requestFocus);}
             card.setOnClickListener(w->{lastMovieFocusedId=v.id;movieDetails(v);});card.setOnLongClickListener(w->{boolean fav=!moviePrefs().getBoolean("fav_"+v.id,false);moviePrefs().edit().putBoolean("fav_"+v.id,fav).apply();title.setText((fav?"★ ":"")+v.name);title.setTextColor(fav?0xffffd54f:Color.WHITE);return true;});GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width;p.height=-2;p.setMargins(px(3),px(3),px(3),px(3));grid.addView(card,p);if(++count>=limit)break;}
         if(count==0)content.addView(text("Nenhum filme encontrado",14,Color.WHITE,false));
@@ -669,7 +669,28 @@ public final class MainActivity extends Activity {
                 movieShelf(content,"LANÇAMENTOS RECENTES",launch,6);
                 List<Vod> random=new ArrayList<>();for(Vod v:movies)if(!adultMovie(v)||adultUnlocked)random.add(v);Collections.shuffle(random);movieShelf(content,"RECOMENDADOS PARA VOCÊ",random,6);
                 if(!recent.isEmpty())movieShelf(content,"CONTINUAR ASSISTINDO",recent,6);
-            }else{if(!selected.isEmpty())movieHero(content,selected.get(0));int start=Math.min(offset[0],Math.max(0,selected.size()-1));int end=Math.min(start+24,selected.size());movieShelf(content,"FILMES DISPONÍVEIS",selected.subList(start,end),24);LinearLayout paging=row();content.addView(paging);if(start>0)paging.addView(button("← Anterior",()->{offset[0]=Math.max(0,start-24);moviePageOffset=offset[0];lastMovieFocusedId=0;movieRender.run();}));if(end<selected.size())paging.addView(button("Próxima →",()->{offset[0]=end;moviePageOffset=offset[0];lastMovieFocusedId=0;movieRender.run();}));}
+            }else{if(!selected.isEmpty())movieHero(content,selected.get(0));
+                LinearLayout movieSearchRow=row();movieSearchRow.setGravity(Gravity.CENTER_VERTICAL);
+                content.addView(movieSearchRow,lp(-1,46,2));
+                TextView heading=text("FILMES DISPONÍVEIS",15,Color.WHITE,true);
+                movieSearchRow.addView(heading,new LinearLayout.LayoutParams(0,px(44),1));
+                EditText localMovieSearch=new EditText(this);localMovieSearch.setSingleLine(true);
+                localMovieSearch.setText(movieQuery);localMovieSearch.setTextSize(12);
+                localMovieSearch.setTextColor(Color.WHITE);localMovieSearch.setHintTextColor(0xffb7c9d7);
+                localMovieSearch.setHint("Pesquisar filmes nesta categoria...");
+                localMovieSearch.setBackground(shape(0xff192b42,CYAN));
+                localMovieSearch.setPadding(px(8),0,px(8),0);
+                movieSearchRow.addView(localMovieSearch,lp(225,38,2));
+                Runnable applyMovieSearch=()->{movieQuery=localMovieSearch.getText().toString().trim();
+                    offset[0]=0;moviePageOffset=0;lastMovieFocusedId=0;movieRender.run();
+                    if(firstMovieCard!=null)firstMovieCard.post(firstMovieCard::requestFocus);
+                };
+                localMovieSearch.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+                localMovieSearch.setOnEditorActionListener((v,action,event)->{
+                    if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){applyMovieSearch.run();return true;}return false;});
+                movieSearchRow.addView(button("⌕ BUSCAR",applyMovieSearch),lp(94,41,1));
+                int start=Math.min(offset[0],Math.max(0,selected.size()-1));int end=Math.min(start+24,selected.size());
+                movieShelf(content,"",selected.subList(start,end),24);LinearLayout paging=row();content.addView(paging);if(start>0)paging.addView(button("← Anterior",()->{offset[0]=Math.max(0,start-24);moviePageOffset=offset[0];lastMovieFocusedId=0;movieRender.run();}));if(end<selected.size())paging.addView(button("Próxima →",()->{offset[0]=end;moviePageOffset=offset[0];lastMovieFocusedId=0;movieRender.run();}));}
         };
         movieRender=render;menu.addView(button("⌕ BUSCAR",()->{EditText input=new EditText(this);input.setText(movieQuery);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(input).setPositiveButton("BUSCAR",(d,w)->{movieQuery=input.getText().toString();offset[0]=0;moviePageOffset=0;lastMovieFocusedId=0;render.run();}).setNegativeButton("Cancelar",null).show();}),lp(-1,45,2));
         String[] keys={"home","fav","resume","all"},labels={"⌂ INÍCIO","★ FAVORITOS","▶ CONTINUAR","TODOS OS FILMES"};for(int i=0;i<keys.length;i++){final String key=keys[i];menu.addView(button(labels[i],()->{movieCategory=key;movieQuery="";offset[0]=0;moviePageOffset=0;lastMovieFocusedId=0;render.run();}),lp(-1,45,2));}
