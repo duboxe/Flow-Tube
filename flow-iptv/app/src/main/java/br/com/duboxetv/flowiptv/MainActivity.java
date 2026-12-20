@@ -515,19 +515,26 @@ public final class MainActivity extends Activity {
                 ". Nenhuma transmissão será inventada. Escolha um canal manualmente na aba TV.");
             return;
         }
-        // Require selection when the broadcaster has multiple channels or resolutions.
+        // One unambiguous source opens immediately. If several XC channels
+        // match, let the customer choose rather than guessing the broadcast.
+        if(matching.size()==1){
+            launchGameChannel(matching.get(0));
+            return;
+        }
         CharSequence[] names=new CharSequence[Math.min(matching.size(),45)];
         for(int i=0;i<names.length;i++)names[i]=matching.get(i).name;
         new AlertDialog.Builder(this).setTitle("Escolha o canal do jogo")
             .setItems(names,(d,index)->{
-                Ch chosen=matching.get(index);
-                tvScreen();
-                cat=chosen.category;
-                renderCats();renderChannels();
-                selectedChannel=chosen;
-                play(chosen);
-                enterFullscreen();
+                launchGameChannel(matching.get(index));
             }).setNegativeButton("CANCELAR",null).show();
+    }
+    private void launchGameChannel(Ch chosen){
+        tvScreen();
+        cat=chosen.category;
+        renderCats();renderChannels();
+        selectedChannel=chosen;
+        play(chosen);
+        enterFullscreen();
     }
     private void tvScreen(){
         root.removeAllViews();full=false;drawer=false;
