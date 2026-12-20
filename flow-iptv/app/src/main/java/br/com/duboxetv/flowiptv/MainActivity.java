@@ -353,7 +353,7 @@ public final class MainActivity extends Activity {
         if(!kidProducer.isEmpty()){
             String n=normalizeProvider(item.name);
             for(Cat c:kidsCategories)if(c.id.equals(item.category)){n+=" "+normalizeProvider(c.name);break;}
-            if(!n.contains(kidProducer))return false;
+            if(!n.contains(kidProducer)&&!(kidProducer.equals("PEPPA PIG")&&(n.contains("PEPPA")||n.contains("PEPA"))))return false;
         }
         return true;
     }
@@ -431,7 +431,7 @@ public final class MainActivity extends Activity {
         menu.addView(button("📺 SÉRIES E DESENHOS XC",this::openKidsSeries),lp(-1,45,2));
         menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidProducer="";kidSearch="";kidsScreen();}),lp(-1,45,2));
         menu.addView(text("POR PRODUTORA",14,0xffffdf60,true),lp(-1,35,2));
-        String[] studios={"TODAS","DREAMWORKS","DISNEY","PIXAR","NICKELODEON","CARTOON","BARBIE","PATrULHA CANINA","PEPPA PIG"};
+        String[] studios={"TODAS","DREAMWORKS","DISNEY","PIXAR","NICKELODEON","CARTOON","BARBIE","PATRULHA CANINA","PEPPA PIG","GALINHA PINTADINHA","MUNDO BITA","BLUEY","POCOYO","BOB ESPONJA","TURMA DA MÔNICA","MICKEY","MIRACULOUS"};
         for(String producer:studios){final String key=producer.equals("TODAS")?"":normalizeProvider(producer);
             Button studio=button("★ "+producer,()->{kidProducer=key;kidsScreen();});
             if(kidProducer.equals(key))studio.setBackground(shape(0xff225569,0xff00d8ff));
@@ -444,7 +444,6 @@ public final class MainActivity extends Activity {
             if(c.id.equals(currentKidCategory))b.setBackground(shape(0xff955c21,0xffffd155));
             menu.addView(b,lp(-1,47,2));
         }
-        menu.addView(button("🔒 CONTROLE PARENTAL",()->dialog("A configuração do PIN parental será adicionada antes do lançamento aos clientes.")),lp(-1,49,2));
         LinearLayout main=col();main.setPadding(px(12),0,0,0);
         body.addView(main,new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout banner=row();banner.setBackground(shape(0xff25344a,0xffffd257));
@@ -486,12 +485,14 @@ public final class MainActivity extends Activity {
                 for(Cat c:kidsCategories)if(c.name.toUpperCase(Locale.ROOT).contains(token)){
                     currentKidCategory="age:"+normalizeProvider(token);kidsScreen();return;
                 }
-                dialog("Sua lista XC não informa classificação etária por essa faixa. Não vamos atribuir idades sem metadados.");
+                currentKidCategory="age:"+normalizeProvider(token);kidsScreen();
             });
             b.setTextColor(0xff101827);b.setTextSize(11);b.setBackground(shape(kidColor(i),0));
             b.setOnFocusChangeListener((v,focused)->{b.setBackground(shape(kidColor(age),focused?Color.WHITE:0));b.setElevation(focused?px(8):0);});
             LinearLayout.LayoutParams band=new LinearLayout.LayoutParams(0,px(71),1);
             band.setMargins(px(3),px(2),px(3),px(2));bands.addView(b,band);
+            String selectedAge=age==4?"LIVRE":age==0?"0 A 3":age==1?"4 A 6":age==2?"7 A 9":"10 A 12";
+            if(currentKidCategory.equals("age:"+normalizeProvider(selectedAge)))b.post(()->b.requestFocus());
         }
         LinearLayout kidsSearchLine=row();kidsSearchLine.setGravity(Gravity.CENTER_VERTICAL);
         main.addView(kidsSearchLine,lp(-1,45,1));
@@ -531,7 +532,7 @@ public final class MainActivity extends Activity {
                 grid.addView(tile,p);
                 if(++count>=100)break;
             }
-            if(count==0)contents.addView(text("Nenhum filme infantil encontrado nas categorias XC.",15,Color.WHITE,false));
+            if(count==0)contents.addView(text(currentKidCategory.startsWith("age:")?"Nenhum título com essa classificação disponível.":"Nenhum filme infantil encontrado nas categorias XC.",15,Color.WHITE,false));
         }
         TextView foot=text("● XC ONLINE     •     ★ KIDS     •     CONTEÚDO DISPONÍVEL PELA API XC     •     IDADES NÃO PRESUMIDAS",11,0xffc0bed6,false);
         foot.setPadding(px(14),px(4),px(4),px(4));page.addView(foot,lp(-1,27,0));
