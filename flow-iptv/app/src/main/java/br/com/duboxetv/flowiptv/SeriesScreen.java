@@ -75,7 +75,7 @@ final class SeriesScreen {
     private Series selected;
     private Episode selectedEpisode;
     private final String[] platforms={"NETFLIX","MAX","DISNEY","PRIME VIDEO","APPLE TV","STAR+","GLOBOPLAY","PARAMOUNT","AMC","BRASIL PARALELO","ANIMES","CRUNCHYROLL","ANIMAÇÃO","DORAMA","NOVELAS"};
-    private final int[] brandColors={0xffb81424,0xff6431aa,0xff1174c2,0xff1298cd,0xff2e3541,0xff1c273c,0xffe6003d,0xff2576d0,0xff573a22,0xff323c47,0xff963c42,0xff2785ad,0xff7a537c,0xff453049};
+    private final int[] brandColors={0xffb81424,0xff6431aa,0xff1174c2,0xff1298cd,0xff2e3541,0xff1c273c,0xffe6003d,0xff2576d0,0xff573a22,0xff323c47,0xff963c42,0xff2785ad,0xff7a537c,0xff453049,0xffd14a55};
     private static class Cat{String id,name;Cat(String i,String n){id=i;name=n;}}
     private static class Series{int id;String title,poster,category;Series(int i,String t,String p,String c){id=i;title=t;poster=p;category=c;}}
     private static class Episode{int id;String name,ext;int season,number;Episode(int id,String name,String ext,int s,int n){this.id=id;this.name=name;this.ext=ext;season=s;number=n;}}
@@ -115,7 +115,7 @@ final class SeriesScreen {
         showing=true;detail=false;fullscreen=false;restoreFocus=restoreFocus||lastFocusedSeriesId!=0;generation++;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(BACK);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff101113);top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
-        LinearLayout brand=col();brand.addView(txt("◆ FLOW IPTV",15,CYAN,true));brand.addView(txt("Dev. Du Boxe TV",9,0xffd3d3d3,false));top.addView(brand,lp(155,-1,0));
+        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);ImageView brandLogo=new ImageView(a);brandLogo.setImageResource(R.drawable.flow_logo);brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(brandLogo,lp(118,47,0));brand.addView(txt("Dev. Du Boxe TV",9,0xffd3d3d3,false));top.addView(brand,lp(155,-1,0));
         String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
         int activeTab=mode.equals("kids")?4:mode.equals("anime")?5:mode.equals("dorama")?6:3;
         for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==activeTab)return;close();host.navigate(ix);});if(i==activeTab)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
@@ -128,13 +128,13 @@ final class SeriesScreen {
             loadSidebarArt(sidebarArt,mode.equals("anime")?"anime_sidebar":"kids_sidebar");
         }
         ScrollView sidebar=new ScrollView(a);
-        sidebar.setBackground(bg(mode.equals("anime")||mode.equals("kids")?0x66151d2c:SIDE,0xff334354));
+        sidebar.setBackground(bg(mode.equals("anime")?0xff17152c:mode.equals("kids")?0xff183b43:SIDE,mode.equals("anime")?0xff7d54d8:mode.equals("kids")?0xff50d5c2:0xff334354));
         sideFrame.addView(sidebar,new FrameLayout.LayoutParams(-1,-1));
         menu=col();menu.setPadding(px(8),px(8),px(8),px(8));sidebar.addView(menu);
         ScrollView right=new ScrollView(a);seriesScroll=right;right.setFillViewport(false);right.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{if(postersGrid!=null&&loadedPosters<displayedSeries.size()&&y>=content.getHeight()-right.getHeight()-px(300))appendPosters(12);});body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         content=col();content.setPadding(px(8),0,px(2),0);right.addView(content);
         page.addView(txt("● XC ONLINE     •     SÉRIES DO SERVIDOR     •     ◀ ▶ PLATAFORMAS     •     OK SELECIONAR",11,0xff98c4d6,false),lp(-1,28,0));
-        menu.addView(txt(mode.equals("kids")?"⭐ SÉRIES KIDS":mode.equals("anime")?"⚡ ANIMES":mode.equals("dorama")?"💗 DORAMAS":"★ MEUS FAVORITOS",15,0xffe8ebef,true),lp(-1,40,2));
+        menu.addView(txt(mode.equals("kids")?"🧸 MUNDO KIDS":mode.equals("anime")?"⚡ UNIVERSO ANIME":mode.equals("dorama")?"💗 DORAMAS":"★ MEUS FAVORITOS",15,mode.equals("anime")?0xffd8b8ff:mode.equals("kids")?0xffa6fff0:0xffe8ebef,true),lp(-1,40,2));
         menu.addView(button("⌕ BUSCAR SÉRIES",this::search),lp(-1,45,2));
         menu.addView(button("★ FAVORITOS",()->select("favorites","")),lp(-1,45,2));
         menu.addView(button("▣ TODAS AS SÉRIES",()->select("all","")),lp(-1,45,2));
@@ -142,7 +142,7 @@ final class SeriesScreen {
         menu.addView(button("▶ CONTINUAR",()->select("resume","")),lp(-1,45,2));
         menu.addView(button("▣ SÉRIES POR PLATAFORMA",()->select("home","")),lp(-1,45,2));
         if(mode.equals("anime")){
-            menu.addView(txt("ANIMES POR FRANQUIA",12,0xffc4d6e6,true),lp(-1,39,2));
+            menu.addView(txt("⚡ ESCOLHA SUA SAGA",12,0xffd8b8ff,true),lp(-1,39,2));
             String[] franchises={"TODOS OS ANIMES","DRAGON BALL","NARUTO","ONE PIECE","POKEMON","DEMON SLAYER","JUJUTSU KAISEN","ATTACK ON TITAN","MY HERO ACADEMIA","BLEACH","ONE PUNCH MAN","SAILOR MOON","DEATH NOTE","BORUTO","SPY X FAMILY"};
             for(String franchise:franchises){String key=franchise.equals("TODOS OS ANIMES")?"":normalize(franchise);
                 Button item=button(franchise,()->{currentFranchise=key;currentCategory="all";currentPlatform="";currentQuery="";categoryFilter="";searchMatches.clear();searching=false;render();});
@@ -150,7 +150,7 @@ final class SeriesScreen {
                 menu.addView(item,lp(-1,40,2));
             }
         }
-        menu.addView(txt("CATEGORIAS DO SERVIDOR",12,0xffc4d6e6,true),lp(-1,39,2));
+        if(mode.equals("kids"))menu.addView(txt("🌈 DESENHOS E AVENTURAS",12,0xffa6fff0,true),lp(-1,39,2));else menu.addView(txt("CATEGORIAS DO SERVIDOR",12,0xffc4d6e6,true),lp(-1,39,2));
         for(Cat c:categories)if(categoryAllowed(c)){Button item=button(c.name,()->select(c.id,platformFor(c.name)));menu.addView(item,lp(-1,43,2));}
         render();
         if(!categoryReady)preload();
