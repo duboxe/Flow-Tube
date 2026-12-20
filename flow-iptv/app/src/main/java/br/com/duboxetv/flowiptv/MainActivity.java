@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private final List<Vod> kidsContent=new ArrayList<>();
     private final List<Cat> kidsCategories=new ArrayList<>();
     private String currentKidCategory="all";
+    private String kidSearch="",kidProducer="";
     private boolean kidsLoaded=false,loadingKids=false,kidsMode=false;
     private GamesScreen gamesScreen;
     private SeriesScreen seriesScreen;
@@ -336,12 +337,42 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private boolean kidMatches(Vod item){
+        if(!kidSearch.isEmpty()&&!normalizeProvider(item.name).contains(normalizeProvider(kidSearch)))return false;
+        if(!"all".equals(currentKidCategory)){
+            if(currentKidCategory.startsWith("age:")){
+                String token=currentKidCategory.substring(4);
+                boolean found=false;for(Cat c:kidsCategories)if(c.id.equals(item.category)){
+                    String n=normalizeProvider(c.name);found=n.contains(token);break;
+                }
+                if(!found)return false;
+            }else if(!currentKidCategory.equals(item.category))return false;
+        }
+        if(!kidProducer.isEmpty()){
+            String n=normalizeProvider(item.name);
+            for(Cat c:kidsCategories)if(c.id.equals(item.category)){n+=" "+normalizeProvider(c.name);break;}
+            if(!n.contains(kidProducer))return false;
+        }
+        return true;
+    }
+    private void kidsSearchDialog(){
+        EditText input=new EditText(this);input.setSingleLine(true);input.setText(kidSearch);input.setHint("Nome do filme ou desenho");
+        new AlertDialog.Builder(this).setTitle("Buscar no Kids").setView(input)
+            .setPositiveButton("BUSCAR",(d,w)->{kidSearch=input.getText().toString().trim();kidsScreen();})
+            .setNeutralButton("LIMPAR",(d,w)->{kidSearch="";kidsScreen();})
+            .setNegativeButton("CANCELAR",null).show();
+    }
+    private void openKidsSeries(){
+        if(player!=null){player.release();player=null;}kidsMode=false;full=false;
+        currentSection=7;if(seriesScreen==null)seriesScreen=createSeriesScreen();
+        seriesScreen.showMode("kids");
+    }
     private int kidColor(int index){
         final int[] colors={0xffffba31,0xff2acfe1,0xff9b5de5,0xff337ae5,0xff3fc47b};
         return colors[Math.abs(index)%colors.length];
     }
     private void kidsScreen(){
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         kidsMode=true;currentSection=4;full=false;drawer=false;
         if(player!=null){player.release();player=null;}
         if(video!=null){video.setPlayer(null);video=null;}
@@ -381,8 +412,17 @@ public final class MainActivity extends Activity {
         ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0xff1b2536,0xffffcc6a));
         body.addView(menuScroll,new LinearLayout.LayoutParams(px(225),-1));
         LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(6),px(8),px(6),px(9));menuScroll.addView(menu);
-        menu.addView(text("★ MEUS FAVORITOS",14,0xffffdf60,true),lp(-1,41,3));
+        menu.addView(text("⭐ KIDS • CATEGORIAS",14,0xffffdf60,true),lp(-1,41,3));
+        menu.addView(button("⌕ BUSCAR POR NOME",this::kidsSearchDialog),lp(-1,45,2));
+        menu.addView(button("📺 SÉRIES E DESENHOS XC",this::openKidsSeries),lp(-1,45,2));
         menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidsScreen();}),lp(-1,45,2));
+        menu.addView(text("POR PRODUTORA",14,0xffffdf60,true),lp(-1,35,2));
+        String[] studios={"TODAS","DREAMWORKS","DISNEY","PIXAR","NICKELODEON","CARTOON","BARBIE","PATrULHA CANINA","PEPPA PIG"};
+        for(String producer:studios){final String key=producer.equals("TODAS")?"":normalizeProvider(producer);
+            Button studio=button("★ "+producer,()->{kidProducer=key;kidsScreen();});
+            if(kidProducer.equals(key))studio.setBackground(shape(0xff225569,0xff00d8ff));
+            menu.addView(studio,lp(-1,38,1));
+        }
         menu.addView(text("CATEGORIAS INFANTIS",14,0xffffdf60,true),lp(-1,38,3));
         for(Cat c:kidsCategories){
             Button b=button("★ "+c.name,()->{currentKidCategory=c.id;kidsScreen();});
@@ -399,7 +439,7 @@ public final class MainActivity extends Activity {
         banner.addView(bannerText,new LinearLayout.LayoutParams(0,-1,2));
         bannerText.addView(text("DESTAQUE PARA AS CRIANÇAS • CONTEÚDO XC",11,0xffc5d8f0,false),lp(-1,25,1));
         Vod featured=null;
-        for(Vod m:kidsContent)if("all".equals(currentKidCategory)||currentKidCategory.equals(m.category)){featured=m;break;}
+        for(Vod m:kidsContent)if(kidMatches(m)){featured=m;break;}
         final Vod selected=featured;
         String featuredTitle=featured==null?"FLOW KIDS":featured.name;
         bannerText.addView(text(featuredTitle,21,Color.WHITE,true),lp(-1,48,1));
@@ -425,7 +465,7 @@ public final class MainActivity extends Activity {
                 // Age-band selection is only possible if the XC category itself declares an age.
                 String token=age==0?"0 A 3":age==1?"4 A 6":age==2?"7 A 9":"10 A 12";
                 for(Cat c:kidsCategories)if(c.name.toUpperCase(Locale.ROOT).contains(token)){
-                    currentKidCategory=c.id;kidsScreen();return;
+                    currentKidCategory="age:"+normalizeProvider(token);kidsScreen();return;
                 }
                 dialog("Sua lista XC não informa classificação etária por essa faixa. Não vamos atribuir idades sem metadados.");
             });
@@ -433,7 +473,14 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams band=new LinearLayout.LayoutParams(0,px(71),1);
             band.setMargins(px(3),px(2),px(3),px(2));bands.addView(b,band);
         }
-        main.addView(text("FILMES E DESENHOS DISPONÍVEIS",14,0xffdbe4f8,true),lp(-1,32,1));
+        LinearLayout kidsSearchLine=row();kidsSearchLine.setGravity(Gravity.CENTER_VERTICAL);
+        main.addView(kidsSearchLine,lp(-1,45,1));
+        kidsSearchLine.addView(text("FILMES E DESENHOS DISPONÍVEIS",14,0xffdbe4f8,true),new LinearLayout.LayoutParams(0,px(42),1));
+        EditText kidsInline=new EditText(this);kidsInline.setSingleLine(true);kidsInline.setText(kidSearch);
+        kidsInline.setTextColor(Color.WHITE);kidsInline.setHintTextColor(0xffbdccda);kidsInline.setTextSize(12);
+        kidsInline.setHint("Buscar nome...");kidsInline.setBackground(shape(0xff19314a,CYAN));
+        kidsSearchLine.addView(kidsInline,lp(190,38,2));
+        kidsSearchLine.addView(button("⌕ BUSCAR",()->{kidSearch=kidsInline.getText().toString().trim();kidsScreen();}),lp(90,40,1));
         ScrollView contentScroll=new ScrollView(this);
         main.addView(contentScroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout contents=col();contentScroll.addView(contents);
@@ -445,7 +492,7 @@ public final class MainActivity extends Activity {
             int count=0;
             int cardWidth=Math.max(px(90),(getResources().getDisplayMetrics().widthPixels-px(273))/5-px(10));
             for(Vod m:kidsContent){
-                if(!"all".equals(currentKidCategory)&&!currentKidCategory.equals(m.category))continue;
+                if(!kidMatches(m))continue;
                 LinearLayout tile=col();tile.setBackground(shape(0xff253146,0xff344966));
                 tile.setFocusable(true);
                 tile.setOnFocusChangeListener((v,focused)->tile.setBackground(shape(focused?0xff5a5973:0xff253146,focused?0xffffe04b:0xff344966)));
@@ -514,7 +561,7 @@ public final class MainActivity extends Activity {
         runOnUiThread(()->{adultMovieIds.clear();adultMovieIds.addAll(blocked);movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
     }
     private void openMovies(){
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         playGeneration++;
         if(movieReady){movieScreen();return;}
@@ -574,7 +621,7 @@ public final class MainActivity extends Activity {
     }
     private void movieScreen(){
         restoreMovieFocus=lastMovieFocusedId!=0;
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         stopMovie();currentSection=2;full=false;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(0xff0d131e);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
@@ -663,7 +710,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void openGames(){
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         if(currentSection==2)stopMovie();
         if(player!=null){
             player.release();
@@ -737,7 +784,7 @@ public final class MainActivity extends Activity {
     }
     private void tvScreen(){
         restoreTvFocus=lastTvFocusedId!=0;
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         if(currentSection==2)stopMovie();
         root.removeAllViews();full=false;drawer=false;
         LinearLayout page=col();page.setBackgroundColor(BACK);
@@ -1475,7 +1522,7 @@ public final class MainActivity extends Activity {
         cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();schedules.clear();schedulePending.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null&&seriesScreen.key(e))return true;
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null&&seriesScreen.key(e))return true;
         if(currentSection==2){
             if(full&&player!=null){int k=e.getKeyCode();if(k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_LEFT){long p=Math.max(0,player.getCurrentPosition()+(k==KeyEvent.KEYCODE_DPAD_RIGHT?10000:-10000));if(player.getDuration()>0)p=Math.min(p,player.getDuration());player.seekTo(p);}else if(player.isPlaying())player.pause();else player.play();video.showController();saveMovie();}return true;}}
             if(!full&&activeMovie==null&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT&&movieMenu!=null&&firstMovieCard!=null){View focused=getCurrentFocus();if(focused!=null&&focused.getParent()==movieMenu){firstMovieCard.requestFocus();return true;}}
@@ -1529,7 +1576,7 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
     @Override public void onBackPressed(){
-        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null){seriesScreen.back();return;}
+        if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null){seriesScreen.back();return;}
         if(currentSection==2){movieBack();return;}
         if(full){
             if(epgOverlay)closeGuide();
