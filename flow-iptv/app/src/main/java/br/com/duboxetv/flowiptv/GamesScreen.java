@@ -23,7 +23,7 @@ import org.json.*;
 
 /** Native Android TV games tab. Only displays remote data; server remains read-only. */
 final class GamesScreen {
-  interface Host { void tv(); void kids(); void chooseChannel(String channels); void exit(); }
+  interface Host { void tv(); void movies(); void kids(); void chooseChannel(String channels); void exit(); }
   private static final int CYAN=0xff00cfff;
   // Fixed compatibility endpoint supplied by the server administrator.
   private static final String DEFAULT_SOURCE="http://216.22.5.34/unimax/jogos/compat.php?route=hoje&flow=1";
@@ -93,6 +93,7 @@ final class GamesScreen {
       final int index=i;Button button=btn(sections[i],()->{
         if(index==0)host.tv();
         else if(index==1)show();
+        else if(index==2)host.movies();
         else if(index==4)host.kids();
         else new AlertDialog.Builder(activity).setMessage("Esta aba ainda está em desenvolvimento.").setPositiveButton("OK",null).show();
       });
