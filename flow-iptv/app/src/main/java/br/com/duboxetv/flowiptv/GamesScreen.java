@@ -334,10 +334,19 @@ final class GamesScreen {
       top.addView(label(m.display,12,m.live?0xffff6666:0xffe4d27c,true),lp(130,26,0));
       card.addView(top,lp(-1,29,0));
       LinearLayout teams=row();teams.setGravity(Gravity.CENTER_VERTICAL);
-      TextView home=label(m.home,16,Color.WHITE,true);home.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);home.setMaxLines(2);
+      TextView home=label(m.home,16,Color.WHITE,true);
+      home.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);home.setMaxLines(2);
       teams.addView(home,new LinearLayout.LayoutParams(0,px(48),3));
+      ImageView homeIcon=new ImageView(activity);
+      homeIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+      teams.addView(homeIcon,lp(40,42,1));
+      if(n<30)loadLogo(homeIcon,m.homeLogo);
       TextView score=label(m.score(),21,CYAN,true);score.setGravity(Gravity.CENTER);
       teams.addView(score,new LinearLayout.LayoutParams(0,px(48),2));
+      ImageView awayIcon=new ImageView(activity);
+      awayIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+      teams.addView(awayIcon,lp(40,42,1));
+      if(n<30)loadLogo(awayIcon,m.awayLogo);
       TextView away=label(m.away,16,Color.WHITE,true);away.setMaxLines(2);
       teams.addView(away,new LinearLayout.LayoutParams(0,px(48),3));
       card.addView(teams,lp(-1,51,0));
@@ -354,6 +363,29 @@ final class GamesScreen {
       message.setBackground(shape(0xe209151e,0));
       resultList.addView(message,lp(-1,125,4));
     }
+  }
+  private void loadLogo(ImageView target,String url){
+    if(url==null||(!url.startsWith("https://")&&!url.startsWith("http://")))return;
+    executor.execute(()->{
+      HttpURLConnection connection=null;
+      try{
+        connection=(HttpURLConnection)new URL(url).openConnection();
+        connection.setConnectTimeout(4500);connection.setReadTimeout(6500);
+        if(connection.getResponseCode()!=200)return;
+        try(InputStream in=connection.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+          byte[] buffer=new byte[8192];int size;
+          while((size=in.read(buffer))!=-1){
+            out.write(buffer,0,size);
+            if(out.size()>600000)return;
+          }
+          byte[] data=out.toByteArray();
+          Bitmap bitmap=BitmapFactory.decodeByteArray(data,0,data.length);
+          if(bitmap!=null)activity.runOnUiThread(()->{
+            if(target.getParent()!=null&&!activity.isFinishing())target.setImageBitmap(bitmap);
+          });
+        }
+      }catch(Exception ignored){}finally{if(connection!=null)connection.disconnect();}
+    });
   }
   private void select(Match m){
     if(m.watch.isEmpty()){
