@@ -25,8 +25,8 @@ import org.json.*;
 final class GamesScreen {
   interface Host { void tv(); void kids(); void chooseChannel(String channels); void exit(); }
   private static final int CYAN=0xff00cfff;
-  // Candidate paths are NOT verified endpoints. Users can configure the actual JSON URL.
-  private static final String DEFAULT_SOURCE="http://216.22.5.34/unimax/jogos/jogos.php?format=json";
+  // Fixed compatibility endpoint supplied by the server administrator.
+  private static final String DEFAULT_SOURCE="http://216.22.5.34/unimax/jogos/compat.php?route=hoje&flow=1";
   private final Activity activity;
   private final FrameLayout root;
   private final ExecutorService executor;
@@ -100,8 +100,7 @@ final class GamesScreen {
       LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);
       p.setMargins(px(1),0,px(1),0);top.addView(button,p);
     }
-    Button config=btn("⚙ API",this::configure);
-    top.addView(config,lp(64,43,1));
+
 
     FrameLayout background=new FrameLayout(activity);
     page.addView(background,new LinearLayout.LayoutParams(-1,0,1));
@@ -110,7 +109,7 @@ final class GamesScreen {
       Bitmap bm=BitmapFactory.decodeStream(stream);stadium.setImageBitmap(bm);
     }catch(Exception e){stadium.setBackgroundColor(0xff0a283b);}
     background.addView(stadium,new FrameLayout.LayoutParams(-1,-1));
-    View shade=new View(activity);shade.setBackgroundColor(0xa900090f);
+    View shade=new View(activity);shade.setBackgroundColor(0x4500090f);
     background.addView(shade,new FrameLayout.LayoutParams(-1,-1));
 
     LinearLayout body=row();body.setPadding(px(15),px(11),px(15),px(10));
@@ -156,23 +155,6 @@ final class GamesScreen {
       filterList.addView(b,lp(-1,55,2));if(++n>=30)break;
     }
   }
-  private void configure(){
-    EditText address=new EditText(activity);
-    address.setSingleLine(true);address.setTextColor(Color.WHITE);
-    address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
-    address.setText(settings.getString("url",DEFAULT_SOURCE));address.selectAll();
-    LinearLayout wrapper=col();wrapper.setPadding(px(17),px(4),px(17),0);
-    wrapper.addView(label("URL JSON da API de jogos (somente leitura)",13,Color.WHITE,false));
-    wrapper.addView(address);
-    new AlertDialog.Builder(activity).setTitle("Fonte dos jogos").setView(wrapper)
-      .setPositiveButton("SALVAR",(d,w)->{
-        String u=address.getText().toString().trim();
-        if(!u.startsWith("https://")&&!u.startsWith("http://"))return;
-        settings.edit().putString("url",u).apply();load();
-      })
-      .setNeutralButton("RESTAURAR",(d,w)->{settings.edit().remove("url").apply();load();})
-      .setNegativeButton("CANCELAR",null).show();
-  }
   private String get(String url)throws Exception{
     HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
     c.setConnectTimeout(9000);c.setReadTimeout(16000);
@@ -205,7 +187,7 @@ final class GamesScreen {
       if(first instanceof JSONObject){
         JSONObject o=(JSONObject)first;
         if(o.has("home")||o.has("mandante")||o.has("time_casa")||o.has("homeTeam")
-            ||o.has("jogo")||o.has("team1")||o.has("placar"))return arr;
+            ||o.has("time1")||o.has("jogo")||o.has("team1")||o.has("placar"))return arr;
       }
       for(int i=0;i<Math.min(arr.length(),5);i++){
         JSONArray nested=findGames(arr.opt(i),depth+1);if(nested!=null)return nested;
@@ -236,16 +218,16 @@ final class GamesScreen {
     return "";
   }
   private static String logo(JSONObject o,String side){
-    String[] keys=side.equals("home")?new String[]{"home_logo","logo_casa","escudo_mandante","mandante_logo","homeLogo"}
-      :new String[]{"away_logo","logo_fora","escudo_visitante","visitante_logo","awayLogo"};
+    String[] keys=side.equals("home")?new String[]{"img_time1_url","home_logo","logo_casa","escudo_mandante","mandante_logo","homeLogo"}
+      :new String[]{"img_time2_url","away_logo","logo_fora","escudo_visitante","visitante_logo","awayLogo"};
     String v=first(o,keys);if(!v.isEmpty())return v;
     Object nested=o.opt(side.equals("home")?"home":"away");
     return nested instanceof JSONObject?first((JSONObject)nested,"logo","crest","image","escudo"):"";
   }
   private Match parse(JSONObject o){
     Match m=new Match();
-    m.home=first(o,"home","mandante","time_casa","casa","homeTeam","team1","equipe_a");
-    m.away=first(o,"away","visitante","time_fora","fora","awayTeam","team2","equipe_b");
+    m.home=first(o,"home","mandante","time_casa","casa","homeTeam","team1","time1","equipe_a");
+    m.away=first(o,"away","visitante","time_fora","fora","awayTeam","team2","time2","equipe_b");
     m.homeLogo=logo(o,"home");m.awayLogo=logo(o,"away");
     m.id=first(o,"id","match_id","game_id");
     m.league=first(o,"campeonato","league","liga","competition","competicao","tournament");
@@ -254,7 +236,8 @@ final class GamesScreen {
     m.time=first(o,"time","horario","hora","start_time");
     m.status=first(o,"status","situacao","state");
     m.watch=first(o,"onde_assistir","where_to_watch","canal","canais","tv","transmissao","broadcast","channels","watch");
-    Object channels=o.opt("channels");
+    Object channels=o.opt("canais");
+    if(channels==null||channels==JSONObject.NULL)channels=o.opt("channels");
     if(channels instanceof JSONArray){
       JSONArray arr=(JSONArray)channels;StringBuilder joined=new StringBuilder();
       for(int i=0;i<arr.length();i++){
@@ -264,8 +247,8 @@ final class GamesScreen {
       }
       if(joined.length()>0)m.watch=joined.toString();
     }
-    m.scoreHome=first(o,"home_score","placar_casa","gols_casa","score_home","score1");
-    m.scoreAway=first(o,"away_score","placar_fora","gols_fora","score_away","score2");
+    m.scoreHome=first(o,"home_score","placar_time1","placar_casa","gols_casa","score_home","score1");
+    m.scoreAway=first(o,"away_score","placar_time2","placar_fora","gols_fora","score_away","score2");
     Object score=o.opt("score");
     if(score instanceof JSONObject){
       JSONObject p=(JSONObject)score;
@@ -282,12 +265,12 @@ final class GamesScreen {
     if(status==null)return;
     int g=++generation;
     status.setText("Consultando API de jogos...");
-    String endpoint=settings.getString("url",DEFAULT_SOURCE);
+    String endpoint=DEFAULT_SOURCE;
     executor.execute(()->{
       List<Match> loaded=new ArrayList<>();String error=null;
       try{
         String text=get(endpoint);
-        String trimmed=text.trim();
+        String trimmed=text.replace("\uFEFF","").trim();
         Object parsed=trimmed.startsWith("[")?new JSONArray(trimmed):new JSONObject(trimmed);
         JSONArray array=findGames(parsed,0);
         if(array==null)throw new Exception("A resposta não contém uma lista de partidas reconhecível.");
@@ -302,7 +285,7 @@ final class GamesScreen {
       activity.runOnUiThread(()->{
         if(g!=generation||activity.isFinishing())return;
         matches.clear();matches.addAll(loaded);filters();
-        if(failure!=null)status.setText("API não confirmou dados: "+failure+"  •  ⚙ API para configurar");
+        if(failure!=null)status.setText("API não confirmou dados: "+failure+"");
         else status.setText(matches.size()+" partidas recebidas da API");
         render();
       });
@@ -358,7 +341,7 @@ final class GamesScreen {
       if(n>=90)break;
     }
     if(n==0){
-      TextView message=label("Nenhuma partida disponível para este filtro.\n\nConfira a URL em ⚙ API e a resposta JSON do seu servidor.",16,Color.WHITE,false);
+      TextView message=label("Nenhuma partida disponível para este filtro.\n\nUse Atualizar para consultar novamente.",16,Color.WHITE,false);
       message.setPadding(px(22),px(20),px(22),px(20));
       message.setBackground(shape(0xe209151e,0));
       resultList.addView(message,lp(-1,125,4));
