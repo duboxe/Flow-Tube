@@ -278,7 +278,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();movieReady=false;movieLoadError="";tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();executor.execute(()->{try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoadError=e.getClass().getSimpleName();});}});
+                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();movieReady=false;movieLoading=true;movieLoadError="";tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();executor.execute(()->{try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoading=false;movieLoadError=e.getClass().getSimpleName();});}});
                 });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
@@ -546,7 +546,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences moviePrefs(){return getSharedPreferences("movies_"+user.hashCode(),MODE_PRIVATE);}
     private void saveMovie(){if(activeMovie!=null&&player!=null)moviePrefs().edit().putLong("pos_"+activeMovie.id,player.getCurrentPosition()).putLong("seen_"+activeMovie.id,System.currentTimeMillis()).apply();}
     private void stopMovie(){saveMovie();activeMovie=null;movieGeneration++;if(player!=null){player.release();player=null;}video=null;}
-    private boolean movieReady=false;
+    private boolean movieReady=false,movieLoading=false;
     private String movieLoadError="";
     private void preloadMovies() throws Exception {
         JSONArray cs=new JSONArray(request(api("get_vod_categories")));
@@ -564,13 +564,14 @@ public final class MainActivity extends Activity {
         }
         if(mm.isEmpty()&&failures>0)throw new Exception("API VOD indisponível");
         final int failed=failures;Set<String> adultCats=new HashSet<>();for(Cat c:cc)if(adultName(c.name))adultCats.add(c.id);Set<Integer> blocked=new HashSet<>();for(Vod v:mm)if(adultCats.contains(v.category)||adultName(v.name))blocked.add(v.id);
-        runOnUiThread(()->{adultMovieIds.clear();adultMovieIds.addAll(blocked);movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
+        runOnUiThread(()->{adultMovieIds.clear();adultMovieIds.addAll(blocked);movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoading=false;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
     }
     private void openMovies(){
         if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         playGeneration++;
         if(movieReady){movieScreen();return;}
+        if(movieLoading){dialog("O catálogo de filmes está sendo carregado em segundo plano. Tente novamente em instantes.");return;}
         dialog("Catálogo de filmes indisponível. "+movieLoadError+" Entre novamente para atualizar.");
     }
     private final android.util.LruCache<String,Bitmap> movieArt=new android.util.LruCache<String,Bitmap>(8*1024*1024){@Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}};
