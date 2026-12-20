@@ -496,8 +496,8 @@ public final class MainActivity extends Activity {
             }catch(Exception e){failures++;}
         }
         if(mm.isEmpty()&&failures>0)throw new Exception("API VOD indisponível");
-        final int failed=failures;
-        runOnUiThread(()->{movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
+        final int failed=failures;Set<String> adultCats=new HashSet<>();for(Cat c:cc)if(adultName(c.name))adultCats.add(c.id);Set<Integer> blocked=new HashSet<>();for(Vod v:mm)if(adultCats.contains(v.category)||adultName(v.name))blocked.add(v.id);
+        runOnUiThread(()->{adultMovieIds.clear();adultMovieIds.addAll(blocked);movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
     }
     private void openMovies(){
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
@@ -505,14 +505,14 @@ public final class MainActivity extends Activity {
         if(movieReady){movieScreen();return;}
         dialog("Catálogo de filmes indisponível. "+movieLoadError+" Entre novamente para atualizar.");
     }
-    private final android.util.LruCache<String,Bitmap> movieArt=new android.util.LruCache<String,Bitmap>(24*1024*1024){@Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}};
-    private final ExecutorService artExecutor=Executors.newFixedThreadPool(4);
+    private final android.util.LruCache<String,Bitmap> movieArt=new android.util.LruCache<String,Bitmap>(8*1024*1024){@Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}};
+    private final ExecutorService artExecutor=Executors.newFixedThreadPool(2);
     private void loadMovieArt(ImageView target,String url){
         if(url==null||url.isEmpty())return;
         if(url.startsWith("/t/p/"))url="https://image.tmdb.org"+url;else if(url.startsWith("/")&&!url.matches("/[^/]+\\.(jpg|jpeg|png|webp)"))url=DNS+url;else if(url.startsWith("/"))url="https://image.tmdb.org/t/p/w500"+url;
         url=url.replaceAll("image\\.tmdb\\.org/t/p/w[0-9]+/","image.tmdb.org/t/p/w500/");
         final String key=url;target.setTag(key);Bitmap cached=movieArt.get(key);if(cached!=null){target.setImageBitmap(cached);return;}
-        artExecutor.execute(()->{HttpURLConnection c=null;try{java.io.File disk=new java.io.File(getCacheDir(),"poster_"+java.util.UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)));Bitmap stored=BitmapFactory.decodeFile(disk.getAbsolutePath());if(stored!=null){movieArt.put(key,stored);runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(stored);});return;}c=(HttpURLConnection)new URL(key).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(12000);try(InputStream in=c.getInputStream()){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null){int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,1000f/Math.max(w,h));Bitmap result=scale<1?Bitmap.createScaledBitmap(b,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true):b;movieArt.put(key,result);try(java.io.FileOutputStream out=new java.io.FileOutputStream(disk)){result.compress(Bitmap.CompressFormat.JPEG,88,out);}catch(Exception ignored){}runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(result);});}}}catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
+        artExecutor.execute(()->{HttpURLConnection c=null;try{java.io.File disk=new java.io.File(getCacheDir(),"poster_"+java.util.UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)));Bitmap stored=BitmapFactory.decodeFile(disk.getAbsolutePath());if(stored!=null){movieArt.put(key,stored);runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(stored);});return;}c=(HttpURLConnection)new URL(key).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(12000);try(InputStream in=c.getInputStream()){BitmapFactory.Options opts=new BitmapFactory.Options();opts.inPreferredConfig=Bitmap.Config.RGB_565;opts.inSampleSize=key.contains("/w500/")?2:1;Bitmap b=BitmapFactory.decodeStream(in,null,opts);if(b!=null){int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,600f/Math.max(w,h));Bitmap result=scale<1?Bitmap.createScaledBitmap(b,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true):b;movieArt.put(key,result);try(java.io.FileOutputStream out=new java.io.FileOutputStream(disk)){result.compress(Bitmap.CompressFormat.JPEG,88,out);}catch(Exception ignored){}runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(result);});}}}catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
     }
     private Button movieFavorite(Vod v){
         Button b=button("★ MINHA LISTA",()->{});
@@ -527,14 +527,14 @@ public final class MainActivity extends Activity {
     }
     private void movieShelf(LinearLayout content,String label,List<Vod> items,int limit){
         content.addView(text(label,15,Color.WHITE,true),lp(-1,30,4));GridLayout grid=new GridLayout(this);grid.setColumnCount(6);content.addView(grid);int count=0;int width=Math.max(px(70),(getResources().getDisplayMetrics().widthPixels-px(240))/6-px(8));
-        for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setOnFocusChangeListener((w,b)->w.setBackground(shape(0xff171717,b?CYAN:0)));ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setOnClickListener(w->movieDetails(v));card.setOnLongClickListener(w->{boolean fav=!moviePrefs().getBoolean("fav_"+v.id,false);moviePrefs().edit().putBoolean("fav_"+v.id,fav).apply();title.setText((fav?"★ ":"")+v.name);title.setTextColor(fav?0xffffd54f:Color.WHITE);return true;});GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width;p.height=-2;p.setMargins(px(3),px(3),px(3),px(3));grid.addView(card,p);if(++count>=limit)break;}
+        for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setPadding(px(3),px(3),px(3),px(3));card.setOnFocusChangeListener((w,b)->{w.setForeground(b?shape(0x00000000,0xff00e5ff):null);});ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setOnClickListener(w->movieDetails(v));card.setOnLongClickListener(w->{boolean fav=!moviePrefs().getBoolean("fav_"+v.id,false);moviePrefs().edit().putBoolean("fav_"+v.id,fav).apply();title.setText((fav?"★ ":"")+v.name);title.setTextColor(fav?0xffffd54f:Color.WHITE);return true;});GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width;p.height=-2;p.setMargins(px(3),px(3),px(3),px(3));grid.addView(card,p);if(++count>=limit)break;}
         if(count==0)content.addView(text("Nenhum filme encontrado",14,Color.WHITE,false));
     }
-    private LinearLayout movieMenu;
+    private Runnable movieRender; private LinearLayout movieMenu;
     private View firstMovieCard;
     private boolean adultUnlocked=false;
     private boolean adultName(String name){return normalizeProvider(name).matches(".*(ADULTO|ADULT|XXX|18\\+|EROTIC|PORN).*");}
-    private boolean adultMovie(Vod v){if(adultName(v.name))return true;for(Cat c:movieCats)if(c.id.equals(v.category)&&adultName(c.name))return true;return false;}
+    private final Set<Integer> adultMovieIds=new HashSet<>(); private boolean adultMovie(Vod v){return adultMovieIds.contains(v.id); }
     private boolean adultCategory(String id){
         for(Cat c:cats)if(c.id.equals(id)){String n=normalizeProvider(c.name);return n.matches(".*(ADULTO|ADULT|XXX|18\\+|EROTIC|PORN).*");}return false;
     }
@@ -589,22 +589,22 @@ public final class MainActivity extends Activity {
         LinearLayout body=row();page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView side=new ScrollView(this);body.addView(side,lp(220,-1,3));LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(5),px(6),px(5),px(6));menu.setBackground(shape(0xff151e2b,0xff344254));side.addView(menu);
         ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));LinearLayout content=col();scroll.addView(content);
-        Runnable render=()->{
+        final int[] offset={0}; Runnable render=()->{
             content.removeAllViews();firstMovieCard=null;scroll.scrollTo(0,0);
-            List<Vod> selected=new ArrayList<>(),recent=new ArrayList<>(),launch=new ArrayList<>();
+            List<Vod> selected=new ArrayList<>(),recent=new ArrayList<>(),launch=new ArrayList<>();Map<String,?> savedMovies=moviePrefs().getAll();String queryLower=movieQuery.toLowerCase(Locale.ROOT);
             Set<String> launchIds=new HashSet<>();for(Cat c:movieCats)if(normalizeProvider(c.name).contains("LANCAMENTO"))launchIds.add(c.id);
-            for(Vod v:movies){if(adultMovie(v)&&!adultUnlocked)continue;if(moviePrefs().getLong("pos_"+v.id,0)>=10000)recent.add(v);if(launchIds.contains(v.category))launch.add(v);
-                if((movieCategory.equals("home")||movieCategory.equals("all")||movieCategory.equals(v.category)||movieCategory.equals("fav")&&moviePrefs().getBoolean("fav_"+v.id,false)||movieCategory.equals("resume")&&moviePrefs().getLong("pos_"+v.id,0)>=10000)&&v.name.toLowerCase(Locale.ROOT).contains(movieQuery.toLowerCase(Locale.ROOT)))selected.add(v);}
+            for(Vod v:movies){if(adultMovie(v)&&!adultUnlocked)continue;if((savedMovies.get("pos_"+v.id) instanceof Long && (Long)savedMovies.get("pos_"+v.id)>=10000))recent.add(v);if(launchIds.contains(v.category))launch.add(v);
+                if((movieCategory.equals("home")||movieCategory.equals("all")||movieCategory.equals(v.category)||movieCategory.equals("fav")&&Boolean.TRUE.equals(savedMovies.get("fav_"+v.id))||movieCategory.equals("resume")&&(savedMovies.get("pos_"+v.id) instanceof Long && (Long)savedMovies.get("pos_"+v.id)>=10000))&&v.name.toLowerCase(Locale.ROOT).contains(queryLower))selected.add(v);}
             recent.sort((x,y)->Long.compare(moviePrefs().getLong("seen_"+y.id,0),moviePrefs().getLong("seen_"+x.id,0)));
             if(movieCategory.equals("home")&&movieQuery.isEmpty()){
                 if(!recent.isEmpty())movieHero(content,recent.get(0));else if(!launch.isEmpty())movieHero(content,launch.get(0));else if(!selected.isEmpty())movieHero(content,selected.get(0));
                 movieShelf(content,"LANÇAMENTOS RECENTES",launch,6);
                 List<Vod> random=new ArrayList<>();for(Vod v:movies)if(!adultMovie(v)||adultUnlocked)random.add(v);Collections.shuffle(random);movieShelf(content,"RECOMENDADOS PARA VOCÊ",random,6);
                 if(!recent.isEmpty())movieShelf(content,"CONTINUAR ASSISTINDO",recent,6);
-            }else{if(!selected.isEmpty())movieHero(content,selected.get(0));movieShelf(content,"FILMES DISPONÍVEIS",selected,180);}
+            }else{if(!selected.isEmpty())movieHero(content,selected.get(0));int start=Math.min(offset[0],Math.max(0,selected.size()-1));int end=Math.min(start+24,selected.size());movieShelf(content,"FILMES DISPONÍVEIS",selected.subList(start,end),24);LinearLayout paging=row();content.addView(paging);if(start>0)paging.addView(button("← Anterior",()->{offset[0]=Math.max(0,start-24);movieRender.run();}));if(end<selected.size())paging.addView(button("Próxima →",()->{offset[0]=end;movieRender.run();}));}
         };
-        menu.addView(button("⌕ BUSCAR",()->{EditText input=new EditText(this);input.setText(movieQuery);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(input).setPositiveButton("BUSCAR",(d,w)->{movieQuery=input.getText().toString();render.run();}).setNegativeButton("Cancelar",null).show();}),lp(-1,45,2));
-        String[] keys={"home","fav","resume","all"},labels={"⌂ INÍCIO","★ FAVORITOS","▶ CONTINUAR","TODOS OS FILMES"};for(int i=0;i<keys.length;i++){final String key=keys[i];menu.addView(button(labels[i],()->{movieCategory=key;movieQuery="";render.run();}),lp(-1,45,2));}
+        movieRender=render;menu.addView(button("⌕ BUSCAR",()->{EditText input=new EditText(this);input.setText(movieQuery);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(input).setPositiveButton("BUSCAR",(d,w)->{movieQuery=input.getText().toString();offset[0]=0;render.run();}).setNegativeButton("Cancelar",null).show();}),lp(-1,45,2));
+        String[] keys={"home","fav","resume","all"},labels={"⌂ INÍCIO","★ FAVORITOS","▶ CONTINUAR","TODOS OS FILMES"};for(int i=0;i<keys.length;i++){final String key=keys[i];menu.addView(button(labels[i],()->{movieCategory=key;movieQuery="";offset[0]=0;render.run();}),lp(-1,45,2));}
         for(Cat c:movieCats)menu.addView(button(c.name,()->{Runnable select=()->{movieCategory=c.id;movieQuery="";render.run();};if(adultName(c.name))parental(select);else select.run();}),lp(-1,45,2));
         page.addView(text("● XC ONLINE  •  Segure OK para favoritar",12,0xff74dea9,true),lp(-1,30,2));render.run();
     }
