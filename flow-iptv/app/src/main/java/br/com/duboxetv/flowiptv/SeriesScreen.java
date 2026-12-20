@@ -74,7 +74,7 @@ final class SeriesScreen {
     private PlayerView video;
     private Series selected;
     private Episode selectedEpisode;
-    private final String[] platforms={"NETFLIX","MAX","DISNEY","PRIME VIDEO","APPLE TV","STAR+","GLOBOPLAY","PARAMOUNT","AMC","BRASIL PARALELO","ANIMES","ANIMAÇÃO","DORAMA","NOVELAS"};
+    private final String[] platforms={"NETFLIX","MAX","DISNEY","PRIME VIDEO","APPLE TV","STAR+","GLOBOPLAY","PARAMOUNT","AMC","BRASIL PARALELO","ANIMES","CRUNCHYROLL","ANIMAÇÃO","DORAMA","NOVELAS"};
     private final int[] brandColors={0xffb81424,0xff6431aa,0xff1174c2,0xff1298cd,0xff2e3541,0xff1c273c,0xffe6003d,0xff2576d0,0xff573a22,0xff323c47,0xff963c42,0xff2785ad,0xff7a537c,0xff453049};
     private static class Cat{String id,name;Cat(String i,String n){id=i;name=n;}}
     private static class Series{int id;String title,poster,category;Series(int i,String t,String p,String c){id=i;title=t;poster=p;category=c;}}
@@ -93,11 +93,11 @@ final class SeriesScreen {
     private boolean categoryAllowed(Cat c){String n=normalize(c.name);if(adult(c.name))return false;
         if(n.contains("NOVELA")&&!n.contains("BRASIL")&&!n.contains("GLOBO")&&!n.contains("RECORD")&&!n.contains("SBT"))return false;
         if(mode.equals("kids"))return n.contains("KIDS")||n.contains("INFANTIL")||n.contains("DESENHO")||n.contains("ANIMACAO")||n.contains("CRIANC")||n.contains("CARTOON");
-        if(mode.equals("anime"))return n.contains("ANIME")||n.contains("ANIMACAO");
+        if(mode.equals("anime"))return n.contains("ANIME")||n.contains("CRUNCHYROLL");
         if(mode.equals("dorama"))return n.contains("DORAMA");
-        return !n.contains("ANIME")&&!n.contains("ANIMACAO")&&!n.contains("DORAMA");}
+        return !n.contains("ANIME")&&!n.contains("CRUNCHYROLL")&&!n.contains("ANIMACAO")&&!n.contains("DORAMA");}
     void showMode(String newMode){if(!newMode.equals(mode)){mode=newMode;currentCategory="home";currentPlatform="";currentQuery="";categoryFilter="";lastFocusedSeriesId=0;restoreFocus=false;}show();}
-    private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA")&&(n.contains("BRASIL")||n.contains("GLOBO")||n.contains("RECORD")||n.contains("SBT")))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
+    private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("CRUNCHYROLL"))return "CRUNCHYROLL";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA")&&(n.contains("BRASIL")||n.contains("GLOBO")||n.contains("RECORD")||n.contains("SBT")))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
     void preload(){
         if(categoryReady||loading)return;
         loading=true;
@@ -271,9 +271,9 @@ final class SeriesScreen {
         GridLayout brands=new GridLayout(a);brands.setColumnCount(7);content.addView(brands,lp(-1,-2,0));
         selectedPlatformTile=null;
         for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];
-            if(mode.equals("series")&&(platform.equals("ANIMES")||platform.equals("ANIMAÇÃO")||platform.equals("DORAMA")))continue;
+            if(mode.equals("series")&&(platform.equals("ANIMES")||platform.equals("CRUNCHYROLL")||platform.equals("ANIMAÇÃO")||platform.equals("DORAMA")))continue;
             if(mode.equals("kids")&&!(platform.equals("ANIMAÇÃO")||platform.equals("DISNEY")||platform.equals("NETFLIX")))continue;
-            if(mode.equals("anime")&&!(platform.equals("ANIMES")||platform.equals("ANIMAÇÃO")))continue;
+            if(mode.equals("anime")&&!(platform.equals("ANIMES")||platform.equals("CRUNCHYROLL")))continue;
             if(mode.equals("dorama")&&!platform.equals("DORAMA"))continue;
             boolean matched=!matching(platform).isEmpty();
             LinearLayout tile=col();tile.setPadding(px(5),px(5),px(5),px(5));tile.setBackground(bg(brandColors[i],currentPlatform.equals(platform)?CYAN:0xff3b5267));tile.setFocusable(true);tile.setOnFocusChangeListener((v,f)->{tile.setForeground(f?bg(0x00000000,CYAN):null);});
