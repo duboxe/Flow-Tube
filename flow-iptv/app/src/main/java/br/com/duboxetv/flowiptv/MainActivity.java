@@ -341,7 +341,7 @@ public final class MainActivity extends Activity {
         return colors[Math.abs(index)%colors.length];
     }
     private void kidsScreen(){
-        if(currentSection==3&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
         kidsMode=true;currentSection=4;full=false;drawer=false;
         if(player!=null){player.release();player=null;}
         if(video!=null){video.setPlayer(null);video=null;}
@@ -366,6 +366,8 @@ public final class MainActivity extends Activity {
                 else if(pos==1)openGames();
                 else if(pos==2)openMovies();
                 else if(pos==3)openSeries();
+                else if(pos==5)openAnime();
+                else if(pos==6)openDorama();
                 else dialog("Aba "+names[pos]+" em desenvolvimento.");
             });
             b.setTextSize(10);b.setSingleLine(true);
@@ -512,7 +514,7 @@ public final class MainActivity extends Activity {
         runOnUiThread(()->{adultMovieIds.clear();adultMovieIds.addAll(blocked);movieCats.clear();movieCats.addAll(cc);movies.clear();movies.addAll(mm);movieReady=true;movieLoadError=failed>0?failed+" categorias não carregadas":"";});
     }
     private void openMovies(){
-        if(currentSection==3&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         playGeneration++;
         if(movieReady){movieScreen();return;}
@@ -572,7 +574,7 @@ public final class MainActivity extends Activity {
     }
     private void movieScreen(){
         restoreMovieFocus=lastMovieFocusedId!=0;
-        if(currentSection==3&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
         stopMovie();currentSection=2;full=false;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(0xff0d131e);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
@@ -593,6 +595,8 @@ public final class MainActivity extends Activity {
                 else if(idx==1)openGames();
                 else if(idx==2)openMovies();
                 else if(idx==3)openSeries();
+                else if(idx==5)openAnime();
+                else if(idx==6)openDorama();
                 else if(idx==0)tvScreen();
                 else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
             });
@@ -634,13 +638,16 @@ public final class MainActivity extends Activity {
     private void startMovie(Vod v,long pos){if(activeMovie!=v)return;player=new ExoPlayer.Builder(this).build();video=new PlayerView(this);video.setUseController(false);video.setPlayer(player);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setFocusable(false);String ext=v.extension.matches("[A-Za-z0-9]{2,5}")?v.extension:"mp4";player.setMediaItem(MediaItem.fromUri(DNS+"/movie/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+v.id+"."+ext));player.seekTo(pos);player.prepare();player.play();}
     private void movieFull(){if(video==null||player==null)return;if(video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);layer=new FrameLayout(this);layer.setBackgroundColor(Color.BLACK);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));layer.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setUseController(true);video.setFocusable(true);video.requestFocus();full=true;}
     private void movieBack(){if(full){saveMovie();if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);root.removeView(layer);full=false;video.setUseController(false);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));moviePreview.requestFocus();}else if(activeMovie!=null)movieScreen();else{stopMovie();tvScreen();}}
-    private void openSeries(){
+    private void openSeries(){enterSeriesMode(3);}
+    private void openAnime(){enterSeriesMode(5);}
+    private void openDorama(){enterSeriesMode(6);}
+    private void enterSeriesMode(int section){
         if(currentSection==2)stopMovie();
         if(player!=null){player.release();player=null;}
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
-        full=false;drawer=false;kidsMode=false;currentSection=3;
+        full=false;drawer=false;kidsMode=false;currentSection=section;
         if(seriesScreen==null)seriesScreen=createSeriesScreen();
-        seriesScreen.show();
+        seriesScreen.showMode(section==5?"anime":section==6?"dorama":"series");
     }
     private SeriesScreen createSeriesScreen(){
         return new SeriesScreen(this,root,executor,new SeriesScreen.Host(){
@@ -648,7 +655,7 @@ public final class MainActivity extends Activity {
             @Override public String get(String url)throws Exception{return request(url);}
             @Override public void image(ImageView view,String url){loadMovieArt(view,url);}
             @Override public void navigate(int tab){
-                if(tab==0)tvScreen();else if(tab==1)openGames();else if(tab==2)openMovies();else if(tab==3)openSeries();else if(tab==4)kidsScreen();else dialog("Aba em desenvolvimento.");
+                if(tab==0)tvScreen();else if(tab==1)openGames();else if(tab==2)openMovies();else if(tab==3)openSeries();else if(tab==4)kidsScreen();else if(tab==5)openAnime();else if(tab==6)openDorama();else dialog("Aba em desenvolvimento.");
             }
             @Override public String base(){return DNS;}
             @Override public String username(){return user;}
@@ -656,7 +663,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void openGames(){
-        if(currentSection==3&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
         if(currentSection==2)stopMovie();
         if(player!=null){
             player.release();
@@ -730,7 +737,7 @@ public final class MainActivity extends Activity {
     }
     private void tvScreen(){
         restoreTvFocus=lastTvFocusedId!=0;
-        if(currentSection==3&&seriesScreen!=null)seriesScreen.stop();
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null)seriesScreen.stop();
         if(currentSection==2)stopMovie();
         root.removeAllViews();full=false;drawer=false;
         LinearLayout page=col();page.setBackgroundColor(BACK);
@@ -753,6 +760,8 @@ public final class MainActivity extends Activity {
                 else if(idx==1)openGames();
                 else if(idx==2)openMovies();
                 else if(idx==3)openSeries();
+                else if(idx==5)openAnime();
+                else if(idx==6)openDorama();
                 else if(idx==0)tvScreen();
                 else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
             });
@@ -1466,7 +1475,7 @@ public final class MainActivity extends Activity {
         cats.clear();channels.clear();channelGroups.clear();kidsContent.clear();kidsLoaded=false;programs.clear();epgChecked.clear();epgPending.clear();schedules.clear();schedulePending.clear();cat="all";loginScreen();
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
-        if(currentSection==3&&seriesScreen!=null&&seriesScreen.key(e))return true;
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null&&seriesScreen.key(e))return true;
         if(currentSection==2){
             if(full&&player!=null){int k=e.getKeyCode();if(k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_LEFT){long p=Math.max(0,player.getCurrentPosition()+(k==KeyEvent.KEYCODE_DPAD_RIGHT?10000:-10000));if(player.getDuration()>0)p=Math.min(p,player.getDuration());player.seekTo(p);}else if(player.isPlaying())player.pause();else player.play();video.showController();saveMovie();}return true;}}
             if(!full&&activeMovie==null&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT&&movieMenu!=null&&firstMovieCard!=null){View focused=getCurrentFocus();if(focused!=null&&focused.getParent()==movieMenu){firstMovieCard.requestFocus();return true;}}
@@ -1520,7 +1529,7 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
     @Override public void onBackPressed(){
-        if(currentSection==3&&seriesScreen!=null){seriesScreen.back();return;}
+        if((currentSection==3||currentSection==5||currentSection==6)&&seriesScreen!=null){seriesScreen.back();return;}
         if(currentSection==2){movieBack();return;}
         if(full){
             if(epgOverlay)closeGuide();
