@@ -251,6 +251,7 @@ public final class MainActivity extends Activity {
                             o.optString("stream_icon",""),o.optString("direct_source","")));
                 }
                 runOnUiThread(()->loginStatus.setText("Preparando catálogo de filmes..."));
+                GamesScreen.preload();
                 try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoadError=e.getClass().getSimpleName();});}
                 runOnUiThread(()->{
                     tsAllowed=gotTs;hlsAllowed=gotHls;
@@ -508,10 +509,10 @@ public final class MainActivity extends Activity {
     private final ExecutorService artExecutor=Executors.newFixedThreadPool(4);
     private void loadMovieArt(ImageView target,String url){
         if(url==null||url.isEmpty())return;
-        if(url.startsWith("/"))url="https://image.tmdb.org/t/p/w500"+url;
+        if(url.startsWith("/t/p/"))url="https://image.tmdb.org"+url;else if(url.startsWith("/")&&!url.matches("/[^/]+\\.(jpg|jpeg|png|webp)"))url=DNS+url;else if(url.startsWith("/"))url="https://image.tmdb.org/t/p/w500"+url;
         url=url.replaceAll("image\\.tmdb\\.org/t/p/w[0-9]+/","image.tmdb.org/t/p/w500/");
         final String key=url;target.setTag(key);Bitmap cached=movieArt.get(key);if(cached!=null){target.setImageBitmap(cached);return;}
-        artExecutor.execute(()->{HttpURLConnection c=null;try{c=(HttpURLConnection)new URL(key).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(12000);try(InputStream in=c.getInputStream()){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null){int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,1000f/Math.max(w,h));Bitmap result=scale<1?Bitmap.createScaledBitmap(b,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true):b;movieArt.put(key,result);runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(result);});}}}catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
+        artExecutor.execute(()->{HttpURLConnection c=null;try{java.io.File disk=new java.io.File(getCacheDir(),"poster_"+java.util.UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)));Bitmap stored=BitmapFactory.decodeFile(disk.getAbsolutePath());if(stored!=null){movieArt.put(key,stored);runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(stored);});return;}c=(HttpURLConnection)new URL(key).openConnection();c.setConnectTimeout(8000);c.setReadTimeout(12000);try(InputStream in=c.getInputStream()){Bitmap b=BitmapFactory.decodeStream(in);if(b!=null){int w=b.getWidth(),h=b.getHeight();float scale=Math.min(1f,1000f/Math.max(w,h));Bitmap result=scale<1?Bitmap.createScaledBitmap(b,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true):b;movieArt.put(key,result);try(java.io.FileOutputStream out=new java.io.FileOutputStream(disk)){result.compress(Bitmap.CompressFormat.JPEG,88,out);}catch(Exception ignored){}runOnUiThread(()->{if(key.equals(target.getTag()))target.setImageBitmap(result);});}}}catch(Exception ignored){}finally{if(c!=null)c.disconnect();}});
     }
     private Button movieFavorite(Vod v){
         Button b=button("★ MINHA LISTA",()->{});
@@ -545,7 +546,7 @@ public final class MainActivity extends Activity {
         TextView title=text("Controle Parental",22,Color.WHITE,true);title.setGravity(Gravity.CENTER);panel.addView(title,lp(-1,45,2));
         panel.addView(text(saved.isEmpty()?"Crie uma senha de 4 dígitos para proteger os canais adultos.":"Digite a senha para desbloquear os canais adultos.",15,0xffcbd1da,false),lp(-1,65,2));
         EditText pin=new EditText(this);pin.setTextColor(Color.WHITE);pin.setGravity(Gravity.CENTER);pin.setTextSize(26);pin.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});panel.addView(pin,lp(-1,60,5));
-        TextView error=text("",13,0xffff7777,false);panel.addView(error,lp(-1,25,1));LinearLayout actions=row();panel.addView(actions);actions.addView(button("Cancelar",d::dismiss),new LinearLayout.LayoutParams(0,px(48),1));actions.addView(button("Confirmar",()->{String value=pin.getText().toString();if(!value.matches("[0-9]{4}")){error.setText("Informe quatro dígitos");return;}if(!saved.isEmpty()&&!saved.equals(value)){error.setText("Senha incorreta");return;}if(saved.isEmpty())prefs.edit().putString("pin",value).apply();adultUnlocked=true;d.dismiss();allowed.run();}),new LinearLayout.LayoutParams(0,px(48),1));d.setContentView(panel);d.show();d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setLayout(px(440),-2);
+        TextView error=text("",13,0xffff7777,false);panel.addView(error,lp(-1,25,1));LinearLayout actions=row();panel.addView(actions);actions.addView(button("Cancelar",d::dismiss),new LinearLayout.LayoutParams(0,px(48),1));actions.addView(button("Confirmar",()->{String value=pin.getText().toString();if(!value.matches("[0-9]{4}")){error.setText("Informe quatro dígitos");return;}if(!saved.isEmpty()&&!saved.equals(value)){error.setText("Senha incorreta");return;}if(saved.isEmpty())prefs.edit().putString("pin",value).apply();adultUnlocked=true;d.dismiss();allowed.run();}),new LinearLayout.LayoutParams(0,px(48),1));d.setContentView(panel);d.show();d.getWindow().setBackgroundDrawableResource(android.R.color.transparent);d.getWindow().setLayout(px(440),-2);View confirm=actions.getChildAt(1);pin.setId(View.generateViewId());confirm.setId(View.generateViewId());pin.setNextFocusDownId(confirm.getId());confirm.setNextFocusUpId(pin.getId());pin.setOnKeyListener((view,key,event)->{if(key==KeyEvent.KEYCODE_DPAD_DOWN&&event.getAction()==KeyEvent.ACTION_DOWN){confirm.requestFocus();return true;}return false;});pin.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence t,int st,int count,int after){}public void onTextChanged(CharSequence t,int st,int before,int count){if(t.length()==4)confirm.requestFocus();}public void afterTextChanged(android.text.Editable e){}});
     }
     private void resumeMovie(Vod v,long pos,int gen){
         android.app.Dialog d=new android.app.Dialog(this);LinearLayout panel=col();panel.setPadding(px(20),px(14),px(20),px(18));panel.setBackground(shape(0xff191e30,0xff46566e));
@@ -558,10 +559,35 @@ public final class MainActivity extends Activity {
     private void movieScreen(){
         stopMovie();currentSection=2;full=false;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(0xff0d131e);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();page.addView(top,lp(-1,55,0));
-        top.setBackgroundColor(0xff151e2b);top.setGravity(Gravity.CENTER_VERTICAL);top.addView(text("◆ FLOW IPTV",18,CYAN,true),lp(145,48,4));String[] tabs={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};for(int i=0;i<tabs.length;i++){final int idx=i;Button tab=button(tabs[i],()->{if(idx==0)tvScreen();else if(idx==1)openGames();else if(idx==2)movieScreen();else if(idx==4)kidsScreen();else dialog("Em desenvolvimento");});if(i==2)tab.setBackground(shape(0xff18566b,CYAN));top.addView(tab,new LinearLayout.LayoutParams(0,px(40),1));}
+        LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
+        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.addView(text("◆ FLOW IPTV",15,CYAN,true));
+        brand.addView(text("Dev. Du Boxe TV",9,0xffd3d3d3,false));
+        top.addView(brand,lp(155,-1,0));
+        TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
+        connection.setBackground(shape(0xff183e39,0xff286e5c));
+        connection.setGravity(Gravity.CENTER);
+        // XC connection status is in the footer to leave more space for navigation.
+        String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
+        for(int i=0;i<tabs.length;i++){
+            final int idx=i;
+            Button b=button(tabs[i],()->{
+                if(idx==4)kidsScreen();
+                else if(idx==1)openGames();
+                else if(idx==2)openMovies();
+                else if(idx==0)tvScreen();
+                else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
+            });
+            b.setTextSize(11);b.setSingleLine(true);
+            if(i==2)b.setBackground(shape(0xff225a70,CYAN));
+            LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(39),1);
+            t.setMargins(px(1),px(3),px(1),px(3));top.addView(b,t);
+        }
+        top.addView(button("⌕",()->{android.widget.EditText query=new EditText(this);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(query).setPositiveButton("Buscar",(dlg,w)->{movieQuery=query.getText().toString();movieCategory="all";movieScreen();}).setNegativeButton("Cancelar",null).show();}),lp(29,37,1));
+        top.addView(button("⚙",()->dialog("Media3 ativo. Fallback: duas rodadas, TS/HLS e fontes do mesmo canal.")),lp(29,37,1));
         LinearLayout body=row();page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        ScrollView side=new ScrollView(this);body.addView(side,lp(220,-1,3));LinearLayout menu=col();menu.setPadding(px(5),px(6),px(5),px(6));menu.setBackground(shape(0xff151e2b,0xff344254));side.addView(menu);
+        ScrollView side=new ScrollView(this);body.addView(side,lp(220,-1,3));LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(5),px(6),px(5),px(6));menu.setBackground(shape(0xff151e2b,0xff344254));side.addView(menu);
         ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));LinearLayout content=col();scroll.addView(content);
         Runnable render=()->{
             content.removeAllViews();firstMovieCard=null;scroll.scrollTo(0,0);
