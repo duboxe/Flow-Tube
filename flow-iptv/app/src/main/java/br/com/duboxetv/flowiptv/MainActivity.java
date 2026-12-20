@@ -639,7 +639,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(39),1);
             t.setMargins(px(1),px(3),px(1),px(3));top.addView(b,t);
         }
-        top.addView(button("⌕",()->{android.widget.EditText query=new EditText(this);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(query).setPositiveButton("Buscar",(dlg,w)->{movieQuery=query.getText().toString();movieCategory="all";movieScreen();}).setNegativeButton("Cancelar",null).show();}),lp(29,37,1));
+        top.addView(button("▶ YOUTUBE",this::openTizenTube),lp(92,37,1));
         top.addView(button("⚙",()->dialog("Media3 ativo. Fallback: duas rodadas, TS/HLS e fontes do mesmo canal.")),lp(29,37,1));
         LinearLayout body=row();page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView side=new ScrollView(this);body.addView(side,lp(220,-1,3));LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(5),px(6),px(5),px(6));menu.setBackground(shape(0xff151e2b,0xff344254));side.addView(menu);
@@ -693,6 +693,18 @@ public final class MainActivity extends Activity {
     private void startMovie(Vod v,long pos){if(activeMovie!=v)return;player=new ExoPlayer.Builder(this).build();video=new PlayerView(this);video.setUseController(false);video.setPlayer(player);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setFocusable(false);String ext=v.extension.matches("[A-Za-z0-9]{2,5}")?v.extension:"mp4";player.setMediaItem(MediaItem.fromUri(DNS+"/movie/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+v.id+"."+ext));player.seekTo(pos);player.prepare();player.play();}
     private void movieFull(){if(video==null||player==null)return;if(video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);layer=new FrameLayout(this);layer.setBackgroundColor(Color.BLACK);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));layer.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setUseController(true);video.setFocusable(true);video.requestFocus();full=true;}
     private void movieBack(){if(full){saveMovie();if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);root.removeView(layer);full=false;video.setUseController(false);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));moviePreview.requestFocus();}else if(activeMovie!=null)movieScreen();else{stopMovie();tvScreen();}}
+    private void openTizenTube(){
+        final String packageName="io.gh.reisxd.tizentube.cobalt";
+        android.content.Intent launch=getPackageManager().getLaunchIntentForPackage(packageName);
+        if(launch==null){
+            new AlertDialog.Builder(this).setTitle("TizenTube")
+                .setMessage("O TizenTube 2.0.2 ainda não está instalado neste dispositivo. Instale o APK TizenTube separadamente e depois use este atalho. O Flow não compartilha nem solicita novamente seu usuário e senha XC.")
+                .setPositiveButton("OK",null).show();
+            return;
+        }
+        try{launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch);}
+        catch(Exception error){dialog("Não foi possível abrir o TizenTube: "+error.getMessage());}
+    }
     private void openSeries(){enterSeriesMode(3);}
     private void openAnime(){enterSeriesMode(5);}
     private void openDorama(){enterSeriesMode(6);}
@@ -709,6 +721,7 @@ public final class MainActivity extends Activity {
             @Override public String api(String action){return MainActivity.this.api(action);}
             @Override public String get(String url)throws Exception{return request(url);}
             @Override public void image(ImageView view,String url){loadMovieArt(view,url);}
+            @Override public void openTizenTube(){MainActivity.this.openTizenTube();}
             @Override public void navigate(int tab){
                 if(tab==0)tvScreen();else if(tab==1)openGames();else if(tab==2)openMovies();else if(tab==3)openSeries();else if(tab==4)kidsScreen();else if(tab==5)openAnime();else if(tab==6)openDorama();else dialog("Aba em desenvolvimento.");
             }
