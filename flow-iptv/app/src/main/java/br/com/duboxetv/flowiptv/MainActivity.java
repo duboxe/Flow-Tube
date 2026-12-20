@@ -481,13 +481,13 @@ public final class MainActivity extends Activity {
                 tile.setOnFocusChangeListener((v,focused)->tile.setBackground(shape(focused?0xff5a5973:0xff253146,focused?0xffffe04b:0xff344966)));
                 tile.setOnClickListener(v->playVod(m));
                 ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                tile.addView(cover,new LinearLayout.LayoutParams(-1,0,3));
+                tile.addView(cover,new LinearLayout.LayoutParams(-1,Math.round(cardWidth*1.38f)));
                 if(count<100)loadMovieArt(cover,m.poster);
                 TextView name=text(m.name,11,Color.WHITE,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
                 name.setPadding(px(5),px(3),px(4),px(1));
-                tile.addView(name,new LinearLayout.LayoutParams(-1,0,1));
+                tile.addView(name,lp(-1,42,0));
                 GridLayout.LayoutParams p=new GridLayout.LayoutParams();
-                p.width=cardWidth;p.height=px(145);p.setMargins(px(3),px(3),px(3),px(3));
+                p.width=cardWidth;p.height=px(Math.round(cardWidth*1.38f)+50);p.setMargins(px(3),px(3),px(3),px(3));
                 grid.addView(tile,p);
                 if(++count>=100)break;
             }
