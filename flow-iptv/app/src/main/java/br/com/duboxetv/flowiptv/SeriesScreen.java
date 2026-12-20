@@ -271,7 +271,8 @@ final class SeriesScreen {
         List<Series> found=available();
         Series hero=found.isEmpty()?null:found.get(0);
         if(hero==null){for(List<Series> list:cache.values()){if(!list.isEmpty()){hero=list.get(0);break;}}}
-        if(hero!=null)hero(content,hero);
+        if(mode.equals("anime")||mode.equals("kids"))themedHero(content);
+        else if(hero!=null)hero(content,hero);
         else message("Aguardando séries do servidor...");
         content.addView(txt(mode.equals("kids")?"DESENHOS E SÉRIES INFANTIS":mode.equals("anime")?"ANIMES POR CATEGORIA":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES POR PLATAFORMA (STREAMING)",14,0xffebf1fa,true),lp(-1,36,2));
         GridLayout brands=new GridLayout(a);brands.setColumnCount(7);content.addView(brands,lp(-1,-2,0));
@@ -324,6 +325,14 @@ final class SeriesScreen {
         keepSelectionFocus();
         if(restoreFocus){restoreFocus=false;for(int i=0;i<grid.getChildCount();i++){View child=grid.getChildAt(i);if(child.getTag() instanceof Integer && (Integer)child.getTag()==lastFocusedSeriesId){child.post(child::requestFocus);break;}}}
         ensureData();
+    }
+    private void themedHero(LinearLayout parent){
+        LinearLayout panel=col();panel.setPadding(px(18),px(12),px(18),px(10));
+        int start=mode.equals("anime")?0xff28134f:0xff075b63;int end=mode.equals("anime")?0xff54247f:0xff159b80;
+        GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{start,end});gradient.setCornerRadius(px(14));gradient.setStroke(px(2),mode.equals("anime")?0xffa875ff:0xff72ead0);panel.setBackground(gradient);parent.addView(panel,lp(-1,132,3));
+        panel.addView(txt(mode.equals("anime")?"⚡ FLOW ANIME • SEU UNIVERSO OTAKU":"🌈 FLOW KIDS • DIVERSÃO E AVENTURA",12,Color.WHITE,true),lp(-1,25,0));
+        panel.addView(txt(mode.equals("anime")?"Dragon Ball • Naruto • One Piece • Crunchyroll":"Desenhos, animações e histórias para toda a família",19,Color.WHITE,true),lp(-1,40,0));
+        panel.addView(txt(mode.equals("anime")?"Escolha uma saga na coluna ao lado e encontre seus episódios.":"Escolha uma categoria infantil e encontre seus desenhos favoritos.",12,0xfff1eaff,false),lp(-1,28,0));
     }
     private void appendPosters(int n){
         if(postersGrid==null)return;int finish=Math.min(displayedSeries.size(),loadedPosters+n);
