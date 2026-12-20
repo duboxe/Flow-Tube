@@ -190,7 +190,7 @@ public final class MainActivity extends Activity {
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff061020,0xff104b9d,0xff050a18}));
         box.setBackground(shape(0xff101b30,0xff4988c5));
         root.addView(box,new FrameLayout.LayoutParams(px(515),-2,Gravity.CENTER));
-        TextView brand=text("◆ Flow",36,Color.WHITE,true);brand.setGravity(Gravity.CENTER);box.addView(brand,lp(-1,65,2));TextView prompt=text("Entre com seu acesso",25,Color.WHITE,true);prompt.setGravity(Gravity.CENTER);box.addView(prompt,lp(-1,55,2));
+        ImageView brand=new ImageView(this);brand.setImageResource(R.drawable.flow_logo);brand.setScaleType(ImageView.ScaleType.FIT_CENTER);box.addView(brand,lp(-1,105,2));TextView prompt=text("Entre com seu acesso",25,Color.WHITE,true);prompt.setGravity(Gravity.CENTER);box.addView(prompt,lp(-1,55,2));
         username=new EditText(this);username.setSingleLine(true);username.setTextColor(-1);
         username.setBackground(shape(0xff19263d,CYAN));username.setPadding(px(15),0,px(15),0);username.setHint("Usuário");username.setHintTextColor(0xffcccccc);box.addView(username,lp(-1,55,3));
         password=new EditText(this);password.setSingleLine(true);password.setTextColor(-1);
@@ -393,8 +393,9 @@ public final class MainActivity extends Activity {
         LinearLayout top=row();top.setPadding(px(8),px(5),px(8),px(5));
         top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff151e2d);
         page.addView(top,lp(-1,65,0));
-        LinearLayout brand=col();brand.addView(text("✦ FLOW IPTV",19,0xff46dbdf,true));
-        brand.addView(text("Dev. Du Boxe TV",11,0xffb9c9e5,false));
+        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView brandLogo=new ImageView(this);brandLogo.setImageResource(R.drawable.flow_logo);brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(brandLogo,lp(118,54,0));
+        brand.addView(text("Dev. Du Boxe TV",10,0xffb9c9e5,false));
         top.addView(brand,lp(132,-1,0));
         TextView badge=text("★ KIDS",13,0xffffdc55,true);
         badge.setGravity(Gravity.CENTER);badge.setBackground(shape(0xff403019,0xffffce3c));
@@ -654,7 +655,7 @@ public final class MainActivity extends Activity {
         LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
         LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.addView(text("◆ FLOW IPTV",15,CYAN,true));
+        ImageView brandLogo=new ImageView(this);brandLogo.setImageResource(R.drawable.flow_logo);brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(brandLogo,lp(125,48,0));
         brand.addView(text("Dev. Du Boxe TV",9,0xffd3d3d3,false));
         top.addView(brand,lp(155,-1,0));
         TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
@@ -1452,11 +1453,17 @@ public final class MainActivity extends Activity {
         renderChannels();
     }
     private void confirmExit(){
-        new AlertDialog.Builder(this).setTitle("Sair do Flow IPTV Pro?")
-          .setMessage("Deseja realmente fechar o aplicativo?")
+        new AlertDialog.Builder(this).setTitle("Sair do Flow Pro?")
+          .setMessage("Deseja realmente fechar o aplicativo e voltar à tela inicial?")
           .setNegativeButton("NÃO",null)
-          .setPositiveButton("SIM",(d,w)->{if(player!=null){player.release();player=null;}finishAffinity();})
-          .show();
+          .setPositiveButton("SIM",(d,w)->{
+              if(playbackDeadline!=null){handler.removeCallbacks(playbackDeadline);playbackDeadline=null;}
+              if(video!=null){video.setPlayer(null);video=null;}
+              if(player!=null){try{player.stop();player.clearMediaItems();player.release();}catch(Exception ignored){}player=null;}
+              if(seriesScreen!=null)seriesScreen.stop();
+              saveMovie();
+              getWindow().getDecorView().post(()->{if(android.os.Build.VERSION.SDK_INT>=21)finishAndRemoveTask();else finish();});
+          }).show();
     }
     private void enterFullscreen(){
         if(video==null){dialog("Escolha um canal antes de abrir em tela cheia.");return;}
