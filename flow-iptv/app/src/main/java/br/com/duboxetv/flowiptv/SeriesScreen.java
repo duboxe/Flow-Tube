@@ -54,7 +54,7 @@ final class SeriesScreen {
     private final LinkedHashMap<Integer,Series> searchMatches=new LinkedHashMap<>();
     private int searchGeneration=0;
     private boolean searching=false;
-    private String currentCategory="",currentPlatform="",currentQuery="",categoryFilter="";
+    private String currentCategory="",currentPlatform="",currentQuery="",categoryFilter="",currentFranchise="";
     private String mode="series";
     private boolean focusCategoryResult=false;
     private View lastMenuSelection;
@@ -96,7 +96,7 @@ final class SeriesScreen {
         if(mode.equals("anime"))return n.contains("ANIME")||n.contains("CRUNCHYROLL");
         if(mode.equals("dorama"))return n.contains("DORAMA");
         return !n.contains("ANIME")&&!n.contains("CRUNCHYROLL")&&!n.contains("ANIMACAO")&&!n.contains("DORAMA");}
-    void showMode(String newMode){if(!newMode.equals(mode)){mode=newMode;currentCategory="home";currentPlatform="";currentQuery="";categoryFilter="";lastFocusedSeriesId=0;restoreFocus=false;}show();}
+    void showMode(String newMode){if(!newMode.equals(mode)){mode=newMode;currentCategory="home";currentPlatform="";currentQuery="";categoryFilter="";currentFranchise="";lastFocusedSeriesId=0;restoreFocus=false;}show();}
     private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("CRUNCHYROLL"))return "CRUNCHYROLL";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA")&&(n.contains("BRASIL")||n.contains("GLOBO")||n.contains("RECORD")||n.contains("SBT")))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
     void preload(){
         if(categoryReady||loading)return;
@@ -141,6 +141,15 @@ final class SeriesScreen {
         menu.addView(button("✨ LANÇAMENTOS",()->select("launch","")),lp(-1,45,2));
         menu.addView(button("▶ CONTINUAR",()->select("resume","")),lp(-1,45,2));
         menu.addView(button("▣ SÉRIES POR PLATAFORMA",()->select("home","")),lp(-1,45,2));
+        if(mode.equals("anime")){
+            menu.addView(txt("ANIMES POR FRANQUIA",12,0xffc4d6e6,true),lp(-1,39,2));
+            String[] franchises={"TODOS OS ANIMES","DRAGON BALL","NARUTO","ONE PIECE","POKEMON","DEMON SLAYER","JUJUTSU KAISEN","ATTACK ON TITAN","MY HERO ACADEMIA","BLEACH","ONE PUNCH MAN","SAILOR MOON","DEATH NOTE","BORUTO","SPY X FAMILY"};
+            for(String franchise:franchises){String key=franchise.equals("TODOS OS ANIMES")?"":normalize(franchise);
+                Button item=button(franchise,()->{currentFranchise=key;currentCategory="all";currentPlatform="";currentQuery="";categoryFilter="";searchMatches.clear();searching=false;render();});
+                if(currentFranchise.equals(key))item.setBackground(bg(0xff225a70,CYAN));
+                menu.addView(item,lp(-1,40,2));
+            }
+        }
         menu.addView(txt("CATEGORIAS DO SERVIDOR",12,0xffc4d6e6,true),lp(-1,39,2));
         for(Cat c:categories)if(categoryAllowed(c)){Button item=button(c.name,()->select(c.id,platformFor(c.name)));menu.addView(item,lp(-1,43,2));}
         render();
@@ -218,6 +227,7 @@ final class SeriesScreen {
         if(currentCategory.equals("all")||currentCategory.equals("home")||currentCategory.equals("favorites")||currentCategory.equals("resume")||currentCategory.equals("launch"))wanted=matching("");
         else{wanted=new ArrayList<>();for(Cat c:categories)if(c.id.equals(currentCategory)&&categoryAllowed(c))wanted.add(c);}
         int cap=0;for(Cat c:wanted){List<Series> list=cache.get(c.id);if(list==null)continue;for(Series s:list){if(!currentQuery.isEmpty()&&!normalize(s.title).contains(normalize(currentQuery)))continue;
+            if(!currentFranchise.isEmpty()&&!normalize(s.title).contains(currentFranchise))continue;
             if(currentCategory.equals("favorites")&&!prefs().getBoolean("fav_"+s.id,false))continue;
             if(currentCategory.equals("resume")&&!prefs().getBoolean("seen_"+s.id,false))continue;
             if(currentCategory.equals("launch")&&!normalize(c.name).contains("LANCAMENTO"))continue;
@@ -302,6 +312,7 @@ final class SeriesScreen {
         Runnable applyFilter=()->{categoryFilter=searchField.getText().toString().trim();lastLoadedOffset=0;focusCategoryResult=true;render();};
         searchField.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){applyFilter.run();return true;}return false;});
         searchRow.addView(button("⌕ BUSCAR",applyFilter),lp(82,39,2));
+        searchRow.addView(button("LIMPAR",()->{categoryFilter="";currentQuery="";currentFranchise="";searchMatches.clear();searching=false;lastLoadedOffset=0;render();}),lp(70,39,2));
         if(!categoryFilter.isEmpty()){
             List<Series> filtered=new ArrayList<>();
             for(Series entry:show)if(normalize(entry.title).contains(normalize(categoryFilter)))filtered.add(entry);
