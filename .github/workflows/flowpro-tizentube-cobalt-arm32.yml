@@ -1,0 +1,34 @@
+name: Flow IPTV Pro — TizenTube Cobalt ARM32 (experimental)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cobalt-arm32:
+    runs-on: [self-hosted, linux, x64, cobalt-builder]
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Flow IPTV Pro integration branch
+        uses: actions/checkout@v4
+      - name: Validate recipe
+        run: bash -n flow-iptv/build-tizentube-cobalt-arm32.sh
+      - name: Check native build environment
+        run: |
+          command -v git
+          command -v python3
+          command -v gclient
+          command -v gn
+          command -v autoninja
+          java -version
+          df -h "$HOME"
+      - name: Build pinned TizenTube Cobalt fork for ARM32
+        run: bash flow-iptv/build-tizentube-cobalt-arm32.sh
+      - name: Upload experimental native Cobalt APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Flow-IPTV-Pro-Cobalt-ARM32-EXPERIMENTAL
+          path: flow-iptv/cobalt-native-output/*.apk
+          if-no-files-found: error
