@@ -181,19 +181,18 @@ public final class MainActivity extends Activity {
     private void loginScreen(){
         root.removeAllViews();full=false;drawer=false;
         LinearLayout box=col();box.setPadding(px(28),px(20),px(28),px(20));
-        box.setBackground(shape(PANEL,CYAN));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff061020,0xff104b9d,0xff050a18}));
+        box.setBackground(shape(0xff101b30,0xff4988c5));
         root.addView(box,new FrameLayout.LayoutParams(px(515),-2,Gravity.CENTER));
-        box.addView(text("FLOW IPTV PRO",30,CYAN,true),lp(-1,56,2));
-        box.addView(text("Dev. Du Boxe TV  •  Android TV",16,Color.WHITE,false),lp(-1,35,2));
-        box.addView(text("Servidor: "+DNS,14,0xffb6ccdf,false),lp(-1,34,2));
+        TextView brand=text("◆ Flow",36,Color.WHITE,true);brand.setGravity(Gravity.CENTER);box.addView(brand,lp(-1,65,2));TextView prompt=text("Entre com seu acesso",25,Color.WHITE,true);prompt.setGravity(Gravity.CENTER);box.addView(prompt,lp(-1,55,2));
         username=new EditText(this);username.setSingleLine(true);username.setTextColor(-1);
-        username.setHint("Usuário XC");username.setHintTextColor(0xffcccccc);box.addView(username,lp(-1,55,3));
+        username.setBackground(shape(0xff19263d,CYAN));username.setPadding(px(15),0,px(15),0);username.setHint("Usuário");username.setHintTextColor(0xffcccccc);box.addView(username,lp(-1,55,3));
         password=new EditText(this);password.setSingleLine(true);password.setTextColor(-1);
-        password.setHint("Senha XC");password.setHintTextColor(0xffcccccc);
+        password.setBackground(shape(0xff19263d,0xff4988c5));password.setPadding(px(15),0,px(15),0);password.setHint("Senha");password.setHintTextColor(0xffcccccc);
         password.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         box.addView(password,lp(-1,55,3));
         loginStatus=text("Informe usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,35,3));
-        box.addView(button("ENTRAR",this::connect),lp(-1,56,3));username.requestFocus();
+        Button enter=button("Entrar",this::connect);enter.setBackground(shape(0xff145bc9,CYAN));box.addView(enter,lp(-1,56,3));username.requestFocus();
     }
     private String api(String action){
         Uri.Builder b=Uri.parse(DNS+"/player_api.php").buildUpon()
@@ -533,6 +532,8 @@ public final class MainActivity extends Activity {
     private LinearLayout movieMenu;
     private View firstMovieCard;
     private boolean adultUnlocked=false;
+    private boolean adultName(String name){return normalizeProvider(name).matches(".*(ADULTO|ADULT|XXX|18\\+|EROTIC|PORN).*");}
+    private boolean adultMovie(Vod v){if(adultName(v.name))return true;for(Cat c:movieCats)if(c.id.equals(v.category)&&adultName(c.name))return true;return false;}
     private boolean adultCategory(String id){
         for(Cat c:cats)if(c.id.equals(id)){String n=normalizeProvider(c.name);return n.matches(".*(ADULTO|ADULT|XXX|18\\+|EROTIC|PORN).*");}return false;
     }
@@ -566,24 +567,25 @@ public final class MainActivity extends Activity {
             content.removeAllViews();firstMovieCard=null;scroll.scrollTo(0,0);
             List<Vod> selected=new ArrayList<>(),recent=new ArrayList<>(),launch=new ArrayList<>();
             Set<String> launchIds=new HashSet<>();for(Cat c:movieCats)if(normalizeProvider(c.name).contains("LANCAMENTO"))launchIds.add(c.id);
-            for(Vod v:movies){if(moviePrefs().getLong("pos_"+v.id,0)>=10000)recent.add(v);if(launchIds.contains(v.category))launch.add(v);
+            for(Vod v:movies){if(adultMovie(v)&&!adultUnlocked)continue;if(moviePrefs().getLong("pos_"+v.id,0)>=10000)recent.add(v);if(launchIds.contains(v.category))launch.add(v);
                 if((movieCategory.equals("home")||movieCategory.equals("all")||movieCategory.equals(v.category)||movieCategory.equals("fav")&&moviePrefs().getBoolean("fav_"+v.id,false)||movieCategory.equals("resume")&&moviePrefs().getLong("pos_"+v.id,0)>=10000)&&v.name.toLowerCase(Locale.ROOT).contains(movieQuery.toLowerCase(Locale.ROOT)))selected.add(v);}
             recent.sort((x,y)->Long.compare(moviePrefs().getLong("seen_"+y.id,0),moviePrefs().getLong("seen_"+x.id,0)));
             if(movieCategory.equals("home")&&movieQuery.isEmpty()){
-                if(!recent.isEmpty())movieHero(content,recent.get(0));else if(!launch.isEmpty())movieHero(content,launch.get(0));else if(!movies.isEmpty())movieHero(content,movies.get(0));
+                if(!recent.isEmpty())movieHero(content,recent.get(0));else if(!launch.isEmpty())movieHero(content,launch.get(0));else if(!selected.isEmpty())movieHero(content,selected.get(0));
                 movieShelf(content,"LANÇAMENTOS RECENTES",launch,6);
-                List<Vod> random=new ArrayList<>(movies);Collections.shuffle(random);movieShelf(content,"RECOMENDADOS PARA VOCÊ",random,6);
+                List<Vod> random=new ArrayList<>();for(Vod v:movies)if(!adultMovie(v)||adultUnlocked)random.add(v);Collections.shuffle(random);movieShelf(content,"RECOMENDADOS PARA VOCÊ",random,6);
                 if(!recent.isEmpty())movieShelf(content,"CONTINUAR ASSISTINDO",recent,6);
             }else{if(!selected.isEmpty())movieHero(content,selected.get(0));movieShelf(content,"FILMES DISPONÍVEIS",selected,180);}
         };
         menu.addView(button("⌕ BUSCAR",()->{EditText input=new EditText(this);input.setText(movieQuery);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(input).setPositiveButton("BUSCAR",(d,w)->{movieQuery=input.getText().toString();render.run();}).setNegativeButton("Cancelar",null).show();}),lp(-1,45,2));
         String[] keys={"home","fav","resume","all"},labels={"⌂ INÍCIO","★ FAVORITOS","▶ CONTINUAR","TODOS OS FILMES"};for(int i=0;i<keys.length;i++){final String key=keys[i];menu.addView(button(labels[i],()->{movieCategory=key;movieQuery="";render.run();}),lp(-1,45,2));}
-        for(Cat c:movieCats)menu.addView(button(c.name,()->{movieCategory=c.id;movieQuery="";render.run();}),lp(-1,45,2));
+        for(Cat c:movieCats)menu.addView(button(c.name,()->{Runnable select=()->{movieCategory=c.id;movieQuery="";render.run();};if(adultName(c.name))parental(select);else select.run();}),lp(-1,45,2));
         page.addView(text("● XC ONLINE  •  Segure OK para favoritar",12,0xff74dea9,true),lp(-1,30,2));render.run();
     }
     private void movieDetails(Vod v){
-        stopMovie();activeMovie=v;root.removeAllViews();LinearLayout page=col();page.setBackgroundColor(Color.BLACK);root.addView(page,new FrameLayout.LayoutParams(-1,-1));page.addView(button("← FILMES",this::movieScreen),lp(150,48,2));LinearLayout body=row();page.addView(body,new LinearLayout.LayoutParams(-1,0,1));LinearLayout info=col();info.setPadding(px(16),px(8),px(12),px(12));body.addView(info,new LinearLayout.LayoutParams(0,-1,1));info.addView(text(v.name,28,Color.WHITE,true),lp(-1,65,4));ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);info.addView(cover,lp(100,145,4));loadMovieArt(cover,v.poster);TextView plot=text("Carregando informações...",16,Color.WHITE,false);ScrollView sc=new ScrollView(this);sc.addView(plot);info.addView(sc,new LinearLayout.LayoutParams(-1,0,1));info.addView(button("▶ ASSISTIR",this::movieFull),lp(-1,50,4));info.addView(movieFavorite(v),lp(-1,50,4));moviePreview=new FrameLayout(this);moviePreview.setPadding(px(4),px(4),px(4),px(4));moviePreview.setBackground(shape(0xff101a28,CYAN));LinearLayout.LayoutParams previewParams=new LinearLayout.LayoutParams(0,px(250),1);previewParams.gravity=Gravity.CENTER_VERTICAL;previewParams.setMargins(px(8),0,px(12),0);body.addView(moviePreview,previewParams);moviePreview.setFocusable(true);moviePreview.setOnClickListener(w->movieFull());
-        int gen=movieGeneration;executor.execute(()->{try{JSONObject data=new JSONObject(request(api("get_vod_info")+"&vod_id="+v.id));JSONObject o=data.optJSONObject("info");String desc=o==null?"Sinopse indisponível":o.optString("plot",o.optString("description","Sinopse indisponível"));runOnUiThread(()->{if(gen==movieGeneration){if(o!=null){String date=o.optString("releasedate",o.optString("release_date",o.optString("year","")));plot.setText("Ano / lançamento: "+date+"\nDiretor: "+o.optString("director","Não informado")+"\nElenco: "+o.optString("cast",o.optString("actors","Não informado"))+"\nGênero: "+o.optString("genre","")+"  •  ★ "+o.optString("rating","")+"  •  "+o.optString("duration","")+"\n\n"+desc);String poster=o.optString("movie_image","");if(poster.isEmpty()||poster.equals("null"))poster=o.optString("cover_big","");if(poster.isEmpty()||poster.equals("null"))poster=v.poster;if(!poster.isEmpty())loadMovieArt(cover,poster);}else plot.setText(desc);}});}catch(Exception e){runOnUiThread(()->{if(gen==movieGeneration)plot.setText("Sinopse indisponível");});}});
+        if(adultMovie(v)&&!adultUnlocked){parental(()->movieDetails(v));return;}
+        stopMovie();activeMovie=v;root.removeAllViews();LinearLayout page=col();page.setBackgroundColor(Color.BLACK);root.addView(page,new FrameLayout.LayoutParams(-1,-1));page.addView(button("← FILMES",this::movieScreen),lp(150,48,2));LinearLayout body=row();page.addView(body,new LinearLayout.LayoutParams(-1,0,1));LinearLayout info=col();info.setPadding(px(16),px(8),px(12),px(12));body.addView(info,new LinearLayout.LayoutParams(0,-1,1));info.addView(text(v.name,28,Color.WHITE,true),lp(-1,65,4));ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);info.addView(cover,lp(150,145,4));loadMovieArt(cover,v.poster);TextView plot=text("Carregando informações...",16,Color.WHITE,false);ScrollView sc=new ScrollView(this);sc.addView(plot);info.addView(sc,new LinearLayout.LayoutParams(-1,0,1));info.addView(button("▶ ASSISTIR",this::movieFull),lp(-1,50,4));info.addView(movieFavorite(v),lp(-1,50,4));moviePreview=new FrameLayout(this);moviePreview.setPadding(px(4),px(4),px(4),px(4));moviePreview.setBackground(shape(0xff101a28,CYAN));LinearLayout.LayoutParams previewParams=new LinearLayout.LayoutParams(0,px(250),1);previewParams.gravity=Gravity.CENTER_VERTICAL;previewParams.setMargins(px(8),0,px(12),0);body.addView(moviePreview,previewParams);moviePreview.setFocusable(true);moviePreview.setOnClickListener(w->movieFull());
+        int gen=movieGeneration;executor.execute(()->{try{JSONObject data=new JSONObject(request(api("get_vod_info")+"&vod_id="+v.id));JSONObject o=data.optJSONObject("info");String desc=o==null?"Sinopse indisponível":o.optString("plot",o.optString("description","Sinopse indisponível"));runOnUiThread(()->{if(gen==movieGeneration){if(o!=null){String date=o.optString("releasedate",o.optString("release_date",o.optString("year","")));plot.setText("Ano / lançamento: "+date+"\nDiretor: "+o.optString("director","Não informado")+"\nElenco: "+o.optString("cast",o.optString("actors","Não informado"))+"\nGênero: "+o.optString("genre","")+"  •  ★ "+o.optString("rating","")+"  •  "+o.optString("duration","")+"\n\n"+desc);String poster=o.optString("movie_image","");if(poster.isEmpty()||poster.equals("null"))poster=o.optString("cover_big","");if(poster.isEmpty()||poster.equals("null"))poster=v.poster;if(!poster.isEmpty())loadMovieArt(cover,poster);JSONArray backs=o.optJSONArray("backdrop_path");String back=backs==null?o.optString("backdrop_path",""):backs.optString(0,"");if(!back.isEmpty()&&!back.equals("null"))loadMovieArt(cover,back);}else plot.setText(desc);}});}catch(Exception e){runOnUiThread(()->{if(gen==movieGeneration)plot.setText("Sinopse indisponível");});}});
         long pos=moviePrefs().getLong("pos_"+v.id,0);if(pos<10000){startMovie(v,0);return;}resumeMovie(v,pos,gen);
     }
     private void startMovie(Vod v,long pos){if(activeMovie!=v)return;player=new ExoPlayer.Builder(this).build();video=new PlayerView(this);video.setUseController(false);video.setPlayer(player);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setFocusable(false);String ext=v.extension.matches("[A-Za-z0-9]{2,5}")?v.extension:"mp4";player.setMediaItem(MediaItem.fromUri(DNS+"/movie/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+v.id+"."+ext));player.seekTo(pos);player.prepare();player.play();}
@@ -1391,6 +1393,7 @@ public final class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(currentSection==2){
+            if(full&&player!=null){int k=e.getKeyCode();if(k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_LEFT||k==KeyEvent.KEYCODE_DPAD_CENTER||k==KeyEvent.KEYCODE_ENTER){if(e.getAction()==KeyEvent.ACTION_DOWN){if(k==KeyEvent.KEYCODE_DPAD_RIGHT||k==KeyEvent.KEYCODE_DPAD_LEFT){long p=Math.max(0,player.getCurrentPosition()+(k==KeyEvent.KEYCODE_DPAD_RIGHT?10000:-10000));if(player.getDuration()>0)p=Math.min(p,player.getDuration());player.seekTo(p);}else if(player.isPlaying())player.pause();else player.play();video.showController();saveMovie();}return true;}}
             if(!full&&activeMovie==null&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT&&movieMenu!=null&&firstMovieCard!=null){View focused=getCurrentFocus();if(focused!=null&&focused.getParent()==movieMenu){firstMovieCard.requestFocus();return true;}}
             return super.dispatchKeyEvent(e);
         }
