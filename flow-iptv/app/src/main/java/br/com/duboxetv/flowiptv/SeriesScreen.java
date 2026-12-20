@@ -147,7 +147,7 @@ final class SeriesScreen {
             }
         }
         if(mode.equals("kids"))menu.addView(txt("🌈 DESENHOS E AVENTURAS",12,0xffa6fff0,true),lp(-1,39,2));else menu.addView(txt("CATEGORIAS DO SERVIDOR",12,0xffc4d6e6,true),lp(-1,39,2));
-        for(Cat c:categories)if(categoryAllowed(c)){Button item=button(c.name,()->select(c.id,platformFor(c.name)));menu.addView(item,lp(-1,43,2));}
+        for(Cat c:categories)if(categoryAllowed(c)){Button item=button(c.name,()->select(c.id,platformFor(c.name)));item.setTag("category:"+c.id);menu.addView(item,lp(-1,43,2));}
         render();
         if(!categoryReady)preload();
     }
@@ -164,12 +164,18 @@ final class SeriesScreen {
     }
     private void keepSelectionFocus(){
         if(!focusCategoryResult)return;
-        if(firstCard!=null){View focus=firstCard;focus.post(()->{if(focus.isAttachedToWindow()){focus.requestFocus();focusCategoryResult=false;}});return;}
-        if(selectedPlatformTile!=null&&selectedPlatformTile.isAttachedToWindow()){
-            View tile=selectedPlatformTile;
-            tile.post(()->{if(tile.isAttachedToWindow())tile.requestFocus();});
-        }else if(lastMenuSelection!=null&&lastMenuSelection.isAttachedToWindow()){
-            lastMenuSelection.post(lastMenuSelection::requestFocus);
+        View destination=firstCard;
+        if(destination==null&&menu!=null){
+            for(int i=0;i<menu.getChildCount();i++){
+                View candidate=menu.getChildAt(i);
+                if(("category:"+currentCategory).equals(candidate.getTag())){destination=candidate;break;}
+            }
+        }
+        if(destination==null)destination=selectedPlatformTile;
+        if(destination==null&&menu!=null&&menu.getChildCount()>1)destination=menu.getChildAt(1);
+        if(destination!=null){
+            View focus=destination;
+            focus.post(()->{if(focus.isAttachedToWindow()){focus.requestFocus();focusCategoryResult=false;}});
         }
     }
     private void search(){
