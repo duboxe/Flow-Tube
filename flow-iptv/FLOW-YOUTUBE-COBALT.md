@@ -53,6 +53,23 @@ Flow IPTV Pro (applicationId atual)
 - [ ] Build release sem flags de debug, assinatura própria e inventário de licenças.
 - [ ] Validar ARM32; depois preparar ARM64.
 
+
+## APK de teste enviado pelo usuário — análise de ABI
+
+O arquivo `Flow_Tube_Teste(1).apk` enviado em 20/12/2026 foi inspecionado como ZIP/APK. Ele contém bibliotecas nativas somente em:
+- `lib/arm64-v8a/libchrobalt.so`
+- `lib/arm64-v8a/libchrome_crashpad_handler.so`
+
+Não há diretório `lib/armeabi-v7a/` no APK. Portanto, este arquivo é **ARM64-only**, não ARM32. Em uma TV Box/emulador 32-bit, ele não é um pacote compatível e pode falhar ao iniciar ou fechar quando o runtime nativo é carregado.
+
+### Requisito confirmado
+- [x] O usuário confirmou que o dispositivo precisa de ARM32.
+- [ ] Gerar e validar um APK que inclua `lib/armeabi-v7a/` com todas as bibliotecas Cobalt/Crashpad necessárias.
+- [ ] Confirmar ABI do sistema/dispositivo via `adb shell getprop ro.product.cpu.abilist` e `adb shell getprop ro.zygote`.
+- [ ] Testar instalação limpa, inicialização, busca e reprodução no dispositivo 32-bit.
+
+**Não gerar apenas APK arm64 nem considerar universal.** ARM32 (armeabi-v7a) é requisito obrigatório para o primeiro release Flow YouTube. A compilação anterior usou o target `android-arm`; o build final deve verificar a presença das bibliotecas armeabi-v7a no APK antes de disponibilizar.
+
 ## Erro atual da compilação
 O log enviado mostra falha em:
 ```
