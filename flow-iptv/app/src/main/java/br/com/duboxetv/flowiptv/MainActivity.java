@@ -262,9 +262,7 @@ public final class MainActivity extends Activity {
                         ch.add(new Ch(o.optInt("stream_id"),o.optString("name"),o.optString("category_id"),
                             o.optString("stream_icon",""),o.optString("direct_source","")));
                 }
-                runOnUiThread(()->loginStatus.setText("Preparando catálogo de filmes..."));
                 GamesScreen.preload();
-                try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoadError=e.getClass().getSimpleName();});}
                 runOnUiThread(()->{
                     tsAllowed=gotTs;hlsAllowed=gotHls;
                     cats.clear();cats.addAll(c);channels.clear();channels.addAll(ch);
@@ -280,7 +278,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();
+                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();movieReady=false;movieLoadError="";tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();executor.execute(()->{try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoadError=e.getClass().getSimpleName();});}});
                 });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
