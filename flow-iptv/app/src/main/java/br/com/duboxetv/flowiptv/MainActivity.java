@@ -540,7 +540,7 @@ public final class MainActivity extends Activity {
     }
     private void movieShelf(LinearLayout content,String label,List<Vod> items,int limit){
         content.addView(text(label,15,Color.WHITE,true),lp(-1,30,4));GridLayout grid=new GridLayout(this);grid.setColumnCount(6);content.addView(grid);int count=0;int width=Math.max(px(70),(getResources().getDisplayMetrics().widthPixels-px(240))/6-px(8));
-        for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setPadding(px(3),px(3),px(3),px(3));card.setOnFocusChangeListener((w,b)->{w.setForeground(b?shape(0x00000000,0xff00e5ff):null);});ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setTag(v.id);if(restoreMovieFocus&&lastMovieFocusedId==v.id){restoreMovieFocus=false;card.post(card::requestFocus);}
+        for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setPadding(px(3),px(3),px(3),px(3));card.setOnFocusChangeListener((w,b)->{w.setForeground(b?shape(0x00000000,0xff00e5ff):null);if(b)lastMovieFocusedId=v.id;});ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setTag(v.id);if(restoreMovieFocus&&lastMovieFocusedId==v.id){restoreMovieFocus=false;card.post(card::requestFocus);}
             card.setOnClickListener(w->{lastMovieFocusedId=v.id;movieDetails(v);});card.setOnLongClickListener(w->{boolean fav=!moviePrefs().getBoolean("fav_"+v.id,false);moviePrefs().edit().putBoolean("fav_"+v.id,fav).apply();title.setText((fav?"★ ":"")+v.name);title.setTextColor(fav?0xffffd54f:Color.WHITE);return true;});GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width;p.height=-2;p.setMargins(px(3),px(3),px(3),px(3));grid.addView(card,p);if(++count>=limit)break;}
         if(count==0)content.addView(text("Nenhum filme encontrado",14,Color.WHITE,false));
     }
@@ -876,6 +876,7 @@ public final class MainActivity extends Activity {
             LinearLayout card=col();card.setPadding(px(7),px(7),px(7),px(7));
             card.setBackground(shape(PANEL,0xff313438));card.setFocusable(true);card.setClickable(true);
             card.setOnFocusChangeListener((v,focused)->{
+                if(focused)lastTvFocusedId=ch.id;
                 card.setBackground(shape(focused?0xff174954:PANEL,focused?CYAN:0xff313438));card.setElevation(focused?px(8):0);
                 card.setScaleX(focused?1.025f:1f);card.setScaleY(focused?1.025f:1f);
             });
