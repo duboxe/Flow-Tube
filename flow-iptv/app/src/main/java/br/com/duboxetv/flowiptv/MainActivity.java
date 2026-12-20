@@ -367,6 +367,15 @@ public final class MainActivity extends Activity {
         currentSection=7;if(seriesScreen==null)seriesScreen=createSeriesScreen();
         seriesScreen.showMode("kids");
     }
+    private void localArt(ImageView target,String filename){
+        try(InputStream in=getAssets().open(filename+".webp.b64");ByteArrayOutputStream buffer=new ByteArrayOutputStream()){
+            byte[] chunk=new byte[4096];int n;while((n=in.read(chunk))!=-1)buffer.write(chunk,0,n);
+            byte[] decoded=Base64.decode(buffer.toByteArray(),Base64.DEFAULT);
+            BitmapFactory.Options options=new BitmapFactory.Options();options.inPreferredConfig=Bitmap.Config.RGB_565;
+            Bitmap bitmap=BitmapFactory.decodeByteArray(decoded,0,decoded.length,options);
+            if(bitmap!=null)target.setImageBitmap(bitmap);
+        }catch(Exception ignored){}
+    }
     private int kidColor(int index){
         final int[] colors={0xffffba31,0xff2acfe1,0xff9b5de5,0xff337ae5,0xff3fc47b};
         return colors[Math.abs(index)%colors.length];
@@ -409,8 +418,15 @@ public final class MainActivity extends Activity {
         // Sair via Voltar do controle remoto.
         LinearLayout body=row();body.setPadding(px(14),px(10),px(14),px(8));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0xff1b2536,0xffffcc6a));
-        body.addView(menuScroll,new LinearLayout.LayoutParams(px(225),-1));
+        FrameLayout kidsSide=new FrameLayout(this);
+        body.addView(kidsSide,new LinearLayout.LayoutParams(px(225),-1));
+        ImageView kidsSidebarArt=new ImageView(this);kidsSidebarArt.setScaleType(ImageView.ScaleType.FIT_XY);
+        kidsSide.addView(kidsSidebarArt,new FrameLayout.LayoutParams(-1,-1));
+        localArt(kidsSidebarArt,"kids_sidebar");
+        View kidsSideShade=new View(this);kidsSideShade.setBackgroundColor(0x44071824);
+        kidsSide.addView(kidsSideShade,new FrameLayout.LayoutParams(-1,-1));
+        ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0x661b2536,0xffffcc6a));
+        kidsSide.addView(menuScroll,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(6),px(8),px(6),px(9));menuScroll.addView(menu);
         menu.addView(text("⭐ KIDS • CATEGORIAS",14,0xffffdf60,true),lp(-1,41,3));
         menu.addView(button("⌕ BUSCAR POR NOME",this::kidsSearchDialog),lp(-1,45,2));
@@ -452,9 +468,14 @@ public final class MainActivity extends Activity {
         play.setTextColor(0xff1e2c3c);
         bannerText.addView(play,lp(163,43,1));
         FrameLayout bannerArt=new FrameLayout(this);banner.addView(bannerArt,new LinearLayout.LayoutParams(0,-1,2));
-        ImageView featurePoster=new ImageView(this);featurePoster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        bannerArt.addView(featurePoster,new FrameLayout.LayoutParams(-1,-1));
-        if(featured!=null)loadChannelIcon(featurePoster,featured.poster);
+        ImageView aquatic=new ImageView(this);aquatic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bannerArt.addView(aquatic,new FrameLayout.LayoutParams(-1,-1));localArt(aquatic,"kids_banner");
+        if(featured!=null){
+            ImageView featurePoster=new ImageView(this);featurePoster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(px(100),-1,Gravity.RIGHT);
+            p.setMargins(px(5),px(5),px(5),px(5));bannerArt.addView(featurePoster,p);
+            loadMovieArt(featurePoster,featured.poster);
+        }
         main.addView(text("SELECIONE POR FAIXA DE IDADE",14,0xffdbe4f8,true),lp(-1,31,1));
         LinearLayout bands=row();main.addView(bands,lp(-1,80,0));
         String[] ages={"0 A 3 ANOS","4 A 6 ANOS","7 A 9 ANOS","10 A 12 ANOS","LIVRE PARA TODOS"};
