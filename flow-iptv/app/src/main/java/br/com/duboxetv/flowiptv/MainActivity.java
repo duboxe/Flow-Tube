@@ -110,6 +110,8 @@ public final class MainActivity extends Activity {
     private LinearLayout catList,channelList;
     private TextView subtitle,loginStatus;
     private EditText username,password;
+    private Button loginEnter;
+    private android.widget.ProgressBar loginProgress;
     private ExoPlayer player;
     private PlayerView video;
     private boolean full=false,drawer=false;
@@ -201,7 +203,8 @@ public final class MainActivity extends Activity {
         username.setText(savedLogin.getString("user",""));
         password.setText(savedLogin.getString("pass",""));
         loginStatus=text("Informe usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,35,3));
-        Button enter=button("Entrar",this::connect);enter.setBackground(shape(0xff145bc9,CYAN));box.addView(enter,lp(-1,56,3));username.requestFocus();
+        loginProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);loginProgress.setIndeterminate(true);loginProgress.setVisibility(View.GONE);box.addView(loginProgress,lp(-1,8,2));
+        loginEnter=button("Entrar",this::connect);loginEnter.setBackground(shape(0xff145bc9,CYAN));box.addView(loginEnter,lp(-1,56,3));username.requestFocus();
         if(!manualLogout&&!username.getText().toString().isEmpty()&&!password.getText().toString().isEmpty())handler.post(this::connect);
     }
     private String api(String action){
@@ -229,7 +232,7 @@ public final class MainActivity extends Activity {
     private void connect(){
         String u=username.getText().toString().trim(),p=password.getText().toString().trim();
         if(u.isEmpty()||p.isEmpty()){loginStatus.setText("Preencha usuário e senha.");return;}
-        user=u;pass=p;adultUnlocked=false;loginStatus.setText("Conectando à API Xtream...");
+        user=u;pass=p;adultUnlocked=false;loginStatus.setText("Conectando... carregando canais, filmes e séries.");username.setVisibility(View.GONE);password.setVisibility(View.GONE);loginEnter.setVisibility(View.GONE);loginProgress.setVisibility(View.VISIBLE);
         executor.execute(()->{
             try{
                 JSONObject login=new JSONObject(request(api("")));
@@ -281,7 +284,7 @@ public final class MainActivity extends Activity {
                     cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();movieReady=false;movieLoading=true;movieLoadError="";tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();executor.execute(()->{try{preloadMovies();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoading=false;movieLoadError=e.getClass().getSimpleName();});}});
                 });
             }catch(Exception ex){
-                runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
+                runOnUiThread(()->{loginProgress.setVisibility(View.GONE);username.setVisibility(View.VISIBLE);password.setVisibility(View.VISIBLE);loginEnter.setVisibility(View.VISIBLE);loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage());username.requestFocus();});
             }
         });
     }
