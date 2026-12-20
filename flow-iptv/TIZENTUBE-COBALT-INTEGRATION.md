@@ -2,6 +2,8 @@
 
 Status: planejamento técnico / prova de compatibilidade ARM32. Ainda não é APK integrado.
 
+Branch de trabalho: `integration/flowpro-tizentube-native`.
+
 ## Decisão preservada
 O objetivo é trazer a experiência Cobalt/TizenTube para o Flow IPTV Pro. A implementação pretendida é **nativa**, sem usar Android WebView como player e sem depender de iniciar o APK TizenTube externo. O app principal Flow IPTV Pro deve manter seu catálogo IPTV, login, ExoPlayer e navegação atuais.
 
