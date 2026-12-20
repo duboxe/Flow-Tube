@@ -50,6 +50,7 @@ final class SeriesScreen {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final List<Cat> categories=new ArrayList<>();
     private final Map<String,List<Series>> cache=new LinkedHashMap<>();
+    private final Map<String,Bitmap> decorCache=new LinkedHashMap<>();
     private final LinkedHashMap<Integer,Series> searchMatches=new LinkedHashMap<>();
     private int searchGeneration=0;
     private boolean searching=false;
@@ -210,7 +211,7 @@ final class SeriesScreen {
         executor.execute(()->{try{
             JSONArray json=new JSONArray(host.get(host.api("get_series")+"&category_id="+Uri.encode(id)));List<Series> entries=new ArrayList<>();
             for(int i=0;i<json.length();i++){JSONObject o=json.optJSONObject(i);if(o==null)continue;int sid=o.optInt("series_id",0);String name=o.optString("name","");if(sid>0&&!adult(name))entries.add(new Series(sid,name,o.optString("cover",o.optString("stream_icon","")),o.optString("category_id",id)));}
-            a.runOnUiThread(()->{pending.remove(id);cache.put(id,entries);while(cache.size()>6)cache.remove(cache.keySet().iterator().next());if(started==generation&&visible())completion.run();});
+            a.runOnUiThread(()->{pending.remove(id);cache.put(id,entries);while(cache.size()>6)cache.remove(cache.keySet().iterator().next());if(visible()&&(currentCategory.equals(id)||currentCategory.equals("home")||currentCategory.equals("all")||currentCategory.equals("resume")||currentCategory.equals("favorites")||currentCategory.equals("launch")))completion.run();});
         }catch(Exception e){a.runOnUiThread(()->{pending.remove(id);if(started==generation&&visible())message("Falha ao carregar esta categoria: "+e.getMessage());});}});
     }
     private List<Series> available(){if(!currentQuery.isEmpty())return new ArrayList<>(searchMatches.values());LinkedHashMap<Integer,Series> result=new LinkedHashMap<>();List<Cat> wanted;
@@ -233,12 +234,13 @@ final class SeriesScreen {
         if(!category.isEmpty()){String target=category;fetchCategory(target,this::render);}
     }
     private void loadSidebarArt(ImageView target,String file){
+        if(decorCache.containsKey(file)){target.setImageBitmap(decorCache.get(file));return;}
         try(InputStream input=a.getAssets().open(file+".webp.b64");ByteArrayOutputStream output=new ByteArrayOutputStream()){
             byte[] buf=new byte[2048];int n;while((n=input.read(buf))!=-1)output.write(buf,0,n);
             byte[] bytes=Base64.decode(output.toByteArray(),Base64.DEFAULT);
             BitmapFactory.Options opts=new BitmapFactory.Options();opts.inPreferredConfig=Bitmap.Config.RGB_565;
             Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
-            if(bitmap!=null)target.setImageBitmap(bitmap);
+            if(bitmap!=null){decorCache.put(file,bitmap);target.setImageBitmap(bitmap);}
         }catch(Exception ignored){}
     }
     private void brandArt(LinearLayout tile,String platform){
@@ -246,14 +248,19 @@ final class SeriesScreen {
         if(platform.equals("PARAMOUNT"))file="paramount";else if(platform.equals("BRASIL PARALELO"))file="brasil";else if(platform.equals("ANIMES"))file="anime";else if(platform.equals("ANIMAÇÃO"))file="animacao";else if(platform.equals("DORAMA"))file="dorama";else if(platform.equals("NOVELAS"))file="novela";else if(platform.equals("NETFLIX"))file="netflix";else if(platform.equals("DISNEY"))file="disney";else if(platform.equals("PRIME VIDEO"))file="prime";else if(platform.equals("APPLE TV"))file="apple";else if(platform.equals("GLOBOPLAY"))file="globoplay";
         if(file.isEmpty()){TextView name=txt(platform,platform.length()>10?13:18,Color.WHITE,true);name.setGravity(Gravity.CENTER);tile.addView(name,new LinearLayout.LayoutParams(-1,px(77)));return;}
         ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setAdjustViewBounds(false);tile.addView(image,new LinearLayout.LayoutParams(-1,px(77)));
+        if(decorCache.containsKey(file)){image.setImageBitmap(decorCache.get(file));return;}
         try(InputStream input=a.getAssets().open("series_"+file+".webp.b64");ByteArrayOutputStream output=new ByteArrayOutputStream()){
             byte[] buf=new byte[2048];int n;while((n=input.read(buf))!=-1)output.write(buf,0,n);
             byte[] bytes=Base64.decode(output.toByteArray(),Base64.DEFAULT);Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
-            if(bitmap!=null)image.setImageBitmap(bitmap);
+            if(bitmap!=null){decorCache.put(file,bitmap);image.setImageBitmap(bitmap);}
         }catch(Exception e){TextView fallback=txt(platform,15,Color.WHITE,true);fallback.setGravity(Gravity.CENTER);tile.removeView(image);tile.addView(fallback,new LinearLayout.LayoutParams(-1,px(77)));}
     }
     private void render(){
-        if(content==null||!visible())return;content.removeAllViews();firstCard=null;postersGrid=null;
+        if(content==null||!visible())return;
+        View focused=a.getCurrentFocus();
+        int focusedId=focused!=null&&focused.getTag() instanceof Integer?(Integer)focused.getTag():0;
+        if(focusedId!=0){lastFocusedSeriesId=focusedId;restoreFocus=true;}
+        content.removeAllViews();firstCard=null;postersGrid=null;
         if(!categoryReady){message("Carregando categorias de séries do servidor...");return;}
         List<Series> found=available();
         Series hero=found.isEmpty()?null:found.get(0);
