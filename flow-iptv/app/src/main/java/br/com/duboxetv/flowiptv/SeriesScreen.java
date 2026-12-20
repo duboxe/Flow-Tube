@@ -122,11 +122,7 @@ final class SeriesScreen {
         top.addView(button("⌕",this::search),lp(34,39,1));
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout sideFrame=new FrameLayout(a);body.addView(sideFrame,lp(230,-1,2));
-        if(mode.equals("anime")||mode.equals("kids")){
-            ImageView sidebarArt=new ImageView(a);sidebarArt.setScaleType(ImageView.ScaleType.FIT_XY);
-            sideFrame.addView(sidebarArt,new FrameLayout.LayoutParams(-1,-1));
-            loadSidebarArt(sidebarArt,mode.equals("anime")?"anime_sidebar":"kids_sidebar");
-        }
+
         ScrollView sidebar=new ScrollView(a);
         sidebar.setBackground(bg(mode.equals("anime")?0xff17152c:mode.equals("kids")?0xff183b43:SIDE,mode.equals("anime")?0xff7d54d8:mode.equals("kids")?0xff50d5c2:0xff334354));
         sideFrame.addView(sidebar,new FrameLayout.LayoutParams(-1,-1));
