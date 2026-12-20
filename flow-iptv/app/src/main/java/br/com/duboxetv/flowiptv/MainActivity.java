@@ -482,7 +482,7 @@ public final class MainActivity extends Activity {
                 tile.setOnClickListener(v->playVod(m));
                 ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 tile.addView(cover,new LinearLayout.LayoutParams(-1,0,3));
-                if(count<30)loadChannelIcon(cover,m.poster);
+                if(count<100)loadMovieArt(cover,m.poster);
                 TextView name=text(m.name,11,Color.WHITE,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
                 name.setPadding(px(5),px(3),px(4),px(1));
                 tile.addView(name,new LinearLayout.LayoutParams(-1,0,1));
