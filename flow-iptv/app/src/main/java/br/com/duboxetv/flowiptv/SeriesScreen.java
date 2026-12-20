@@ -97,7 +97,7 @@ final class SeriesScreen {
     private boolean showing=false;
     private boolean visible(){return showing&&!detail&&!fullscreen;}
     void show(){
-        showing=true;detail=false;fullscreen=false;generation++;root.removeAllViews();
+        showing=true;detail=false;fullscreen=false;restoreFocus=restoreFocus||lastFocusedSeriesId!=0;generation++;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(BACK);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff101113);top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
         LinearLayout brand=col();brand.addView(txt("◆ FLOW IPTV",15,CYAN,true));brand.addView(txt("Dev. Du Boxe TV",9,0xffd3d3d3,false));top.addView(brand,lp(155,-1,0));
@@ -179,7 +179,7 @@ final class SeriesScreen {
         GridLayout brands=new GridLayout(a);brands.setColumnCount(7);content.addView(brands,lp(-1,-2,0));
         for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];boolean matched=!matching(platform).isEmpty();
             if(!matched)continue;
-            LinearLayout tile=col();tile.setPadding(px(5),px(5),px(5),px(5));tile.setBackground(bg(brandColors[i],currentPlatform.equals(platform)?CYAN:0xff3b5267));tile.setFocusable(true);tile.setOnFocusChangeListener((v,f)->tile.setForeground(f?bg(0x00000000,CYAN):null));
+            LinearLayout tile=col();tile.setPadding(px(5),px(5),px(5),px(5));tile.setBackground(bg(brandColors[i],currentPlatform.equals(platform)?CYAN:0xff3b5267));tile.setFocusable(true);tile.setOnFocusChangeListener((v,f)->{tile.setForeground(f?bg(0x00000000,CYAN):null);});
             brandArt(tile,platform);
             TextView title=txt(platform+" SÉRIES",11,Color.WHITE,true);title.setGravity(Gravity.CENTER);tile.addView(title,lp(-1,30,0));
             tile.setOnClickListener(v->{List<Cat> m=matching(platform);if(!m.isEmpty())select(m.get(0).id,platform);});
@@ -203,7 +203,7 @@ final class SeriesScreen {
         for(;loadedPosters<finish;loadedPosters++)addPoster(postersGrid,displayedSeries.get(loadedPosters));
     }
     private void addPoster(GridLayout grid,Series s){
-        LinearLayout card=col();card.setFocusable(true);card.setTag(s.id);card.setPadding(px(3),px(3),px(3),px(3));card.setBackground(bg(0xff192332,0xff324457));card.setOnFocusChangeListener((v,f)->card.setForeground(f?bg(0x00000000,CYAN):null));if(firstCard==null)firstCard=card;
+        LinearLayout card=col();card.setFocusable(true);card.setTag(s.id);card.setPadding(px(3),px(3),px(3),px(3));card.setBackground(bg(0xff192332,0xff324457));card.setOnFocusChangeListener((v,f)->{card.setForeground(f?bg(0x00000000,CYAN):null);if(f){lastFocusedSeriesId=s.id;lastLoadedOffset=Math.max(0,loadedPosters-24);}});if(firstCard==null)firstCard=card;
         ImageView cover=new ImageView(a);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(cover,lp(-1,138,0));host.image(cover,s.poster);
         TextView label=txt((prefs().getBoolean("fav_"+s.id,false)?"★ ":"")+s.title,11,Color.WHITE,true);label.setMaxLines(2);card.addView(label,lp(-1,35,1));card.setOnClickListener(v->{lastFocusedSeriesId=s.id;lastLoadedOffset=Math.max(0,loadedPosters-24);details(s);});
         card.setOnLongClickListener(v->{boolean b=!prefs().getBoolean("fav_"+s.id,false);prefs().edit().putBoolean("fav_"+s.id,b).apply();label.setText((b?"★ ":"")+s.title);label.setTextColor(b?0xffffcf45:Color.WHITE);return true;});
