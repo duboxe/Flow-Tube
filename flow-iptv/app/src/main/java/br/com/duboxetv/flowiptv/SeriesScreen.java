@@ -50,6 +50,9 @@ final class SeriesScreen {
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final List<Cat> categories=new ArrayList<>();
     private final Map<String,List<Series>> cache=new LinkedHashMap<>();
+    private final LinkedHashMap<Integer,Series> searchMatches=new LinkedHashMap<>();
+    private int searchGeneration=0;
+    private boolean searching=false;
     private String currentCategory="",currentPlatform="",currentQuery="";
     private int generation=0, currentPage=0;
     private int lastFocusedSeriesId=0,lastFocusedEpisodeId=0,lastLoadedOffset=0,loadedPosters=0;
@@ -125,7 +128,39 @@ final class SeriesScreen {
     private void select(String id,String platform){currentCategory=id;currentPlatform=platform;currentPage=0;lastLoadedOffset=0;restoreFocus=false;render();}
     private void search(){
         EditText field=new EditText(a);field.setSingleLine(true);field.setText(currentQuery);
-        new AlertDialog.Builder(a).setTitle("Buscar séries").setView(field).setPositiveButton("BUSCAR",(d,w)->{currentQuery=field.getText().toString().trim();currentCategory="all";render();}).setNegativeButton("Cancelar",null).show();
+        new AlertDialog.Builder(a).setTitle("Buscar séries").setView(field).setPositiveButton("BUSCAR",(d,w)->{
+            currentQuery=field.getText().toString().trim();currentCategory="all";currentPlatform="";lastLoadedOffset=0;restoreFocus=false;
+            searchMatches.clear();searchGeneration++;searching=!currentQuery.isEmpty();render();
+            if(searching)searchAll(currentQuery,searchGeneration);
+        }).setNegativeButton("Cancelar",null).show();
+    }
+    private void searchAll(String query,int version){
+        executor.execute(()->{
+            String target=normalize(query);int searched=0;
+            for(Cat c:new ArrayList<>(categories)){
+                if(version!=searchGeneration||!showing)break;
+                if(adult(c.name))continue;
+                try{
+                    JSONArray json=new JSONArray(host.get(host.api("get_series")+"&category_id="+Uri.encode(c.id)));
+                    List<Series> hits=new ArrayList<>();
+                    for(int i=0;i<json.length();i++){
+                        JSONObject o=json.optJSONObject(i);if(o==null)continue;
+                        String name=o.optString("name","");int id=o.optInt("series_id",0);
+                        if(id>0&&!adult(name)&&normalize(name).contains(target))
+                            hits.add(new Series(id,name,o.optString("cover",o.optString("stream_icon","")),o.optString("category_id",c.id)));
+                        if(hits.size()>=90)break;
+                    }
+                    final boolean lastBatch=++searched%4==0||!hits.isEmpty();
+                    if(!hits.isEmpty()||lastBatch)a.runOnUiThread(()->{
+                        if(version!=searchGeneration)return;
+                        for(Series item:hits)if(searchMatches.size()<96)searchMatches.put(item.id,item);
+                        if(visible()&&lastBatch)render();
+                    });
+                }catch(Exception ignored){}
+                if(searched>=categories.size()||searchMatches.size()>=96)break;
+            }
+            a.runOnUiThread(()->{if(version==searchGeneration){searching=false;if(visible())render();}});
+        });
     }
     private void message(String m){if(content!=null){content.addView(txt(m,15,0xffcad8e3,false),lp(-1,45,4));}}
     private List<Cat> matching(String platform){List<Cat> out=new ArrayList<>();for(Cat c:categories)if(!adult(c.name)&&(platform.isEmpty()||platformFor(c.name).equals(platform)))out.add(c);return out;}
@@ -138,7 +173,7 @@ final class SeriesScreen {
             a.runOnUiThread(()->{pending.remove(id);cache.put(id,entries);while(cache.size()>6)cache.remove(cache.keySet().iterator().next());if(started==generation&&visible())completion.run();});
         }catch(Exception e){a.runOnUiThread(()->{pending.remove(id);if(started==generation&&visible())message("Falha ao carregar esta categoria: "+e.getMessage());});}});
     }
-    private List<Series> available(){LinkedHashMap<Integer,Series> result=new LinkedHashMap<>();List<Cat> wanted;
+    private List<Series> available(){if(!currentQuery.isEmpty())return new ArrayList<>(searchMatches.values());LinkedHashMap<Integer,Series> result=new LinkedHashMap<>();List<Cat> wanted;
         if(currentCategory.equals("all")||currentCategory.equals("home")||currentCategory.equals("favorites")||currentCategory.equals("resume")||currentCategory.equals("launch"))wanted=matching("");
         else{wanted=new ArrayList<>();for(Cat c:categories)if(c.id.equals(currentCategory))wanted.add(c);}
         int cap=0;for(Cat c:wanted){List<Series> list=cache.get(c.id);if(list==null)continue;for(Series s:list){if(!currentQuery.isEmpty()&&!normalize(s.title).contains(normalize(currentQuery)))continue;
@@ -149,6 +184,7 @@ final class SeriesScreen {
         }if(++cap>25)break;}return new ArrayList<>(result.values());
     }
     private void ensureData(){
+        if(!currentQuery.isEmpty())return;
         if(currentCategory.matches("[0-9]+")){if(!cache.containsKey(currentCategory))fetchCategory(currentCategory,this::render);return;}
         String category="";
         if(!currentPlatform.isEmpty()){for(Cat c:matching(currentPlatform))if(!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
@@ -188,7 +224,7 @@ final class SeriesScreen {
         List<Series> show=new ArrayList<>(found);
         if(currentCategory.equals("home")){List<Series> all=available();if(!all.isEmpty())Collections.shuffle(all,new Random(73));show=all;}
         content.addView(txt(currentPlatform.isEmpty()?"SÉRIES POPULARES NAS PLATAFORMAS":currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true),lp(-1,38,3));
-        if(show.isEmpty()){message("Escolha uma plataforma. As séries são carregadas diretamente das categorias XC.");}
+        if(show.isEmpty()){message(searching?"Buscando séries em todas as categorias XC...":"Escolha uma plataforma ou use a busca para encontrar uma série.");}
         GridLayout grid=new GridLayout(a);grid.setColumnCount(6);content.addView(grid,lp(-1,-2,0));postersGrid=grid;
         displayedSeries=show;loadedPosters=0;
         if(restoreFocus&&lastFocusedSeriesId!=0){int index=-1;for(int i=0;i<show.size();i++)if(show.get(i).id==lastFocusedSeriesId){index=i;break;}
@@ -279,6 +315,6 @@ final class SeriesScreen {
         if(playerOverlay!=null&&playerOverlay.getParent()!=null)root.removeView(playerOverlay);
         if(selected!=null)details(selected);else show();
     }else if(detail){restoreFocus=true;show();}else host.navigate(0);}
-    void stop(){showing=false;generation++;save();handler.removeCallbacks(saveProgress);if(player!=null){player.release();player=null;}fullscreen=false;detail=false;}
+    void stop(){showing=false;generation++;searchGeneration++;searching=false;save();handler.removeCallbacks(saveProgress);if(player!=null){player.release();player=null;}fullscreen=false;detail=false;}
     void close(){stop();}
 }
