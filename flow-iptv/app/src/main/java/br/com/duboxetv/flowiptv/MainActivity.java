@@ -82,6 +82,7 @@ public final class MainActivity extends Activity {
     private final List<Cat> kidsCategories=new ArrayList<>();
     private String currentKidCategory="all";
     private String kidSearch="",kidProducer="";
+    private String kidsError="";
     private boolean kidsLoaded=false,loadingKids=false,kidsMode=false;
     private GamesScreen gamesScreen;
     private SeriesScreen seriesScreen;
@@ -279,7 +280,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";kidsLoaded=false;kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();
+                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();tvScreen();if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload();
                 });
             }catch(Exception ex){
                 runOnUiThread(()->loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage()));
@@ -289,9 +290,7 @@ public final class MainActivity extends Activity {
     private boolean isKidsCategory(String name){
         String n=java.text.Normalizer.normalize(name.toUpperCase(Locale.ROOT),java.text.Normalizer.Form.NFD)
             .replaceAll("[^\\p{ASCII}]","");
-        return n.contains("KIDS")||n.contains("INFANT")||n.contains("DESENH")
-            ||n.contains("CARTOON")||n.contains("ANIMAC")||n.contains("FAMIL")
-            ||n.contains("CRIANC");
+        return !adultName(name)&&(n.contains("INFANT")||n.contains("ANIMAC")||n.contains("KIDS")||n.contains("DESENH")||n.contains("CRIANC"));
     }
     private void fetchKids(){
         if(kidsLoaded||loadingKids)return;
@@ -299,7 +298,6 @@ public final class MainActivity extends Activity {
         executor.execute(()->{
             try{
                 JSONArray categories=new JSONArray(request(api("get_vod_categories")));
-                JSONArray streams=new JSONArray(request(api("get_vod_streams")));
                 List<Cat> eligible=new ArrayList<>();
                 Set<String> ids=new HashSet<>();
                 for(int i=0;i<categories.length();i++){
@@ -313,15 +311,19 @@ public final class MainActivity extends Activity {
                     }
                 }
                 List<Vod> movies=new ArrayList<>();
+                Set<Integer> seen=new HashSet<>();
+                for(Cat category:eligible){
+                JSONArray streams=new JSONArray(request(api("get_vod_streams")+"&category_id="+Uri.encode(category.id)));
                 for(int i=0;i<streams.length();i++){
                     JSONObject m=streams.optJSONObject(i);
                     if(m==null)continue;
-                    String catId=m.optString("category_id","");
+                    String catId=m.optString("category_id",category.id);
                     if(!ids.contains(catId))continue;
                     int id=m.optInt("stream_id",0);
-                    if(id<=0)continue;
+                    if(id<=0||adultName(m.optString("name",""))||!seen.add(id))continue;
                     movies.add(new Vod(id,m.optString("name","Sem título"),catId,
                         m.optString("stream_icon",""),m.optString("container_extension","mp4")));
+                }
                 }
                 runOnUiThread(()->{
                     kidsCategories.clear();kidsCategories.addAll(eligible);
@@ -332,7 +334,7 @@ public final class MainActivity extends Activity {
             }catch(Exception ex){
                 runOnUiThread(()->{
                     loadingKids=false;
-                    if(kidsMode)dialog("Não foi possível carregar a seção infantil: "+ex.getMessage());
+                    if(kidsMode){kidsError="Não foi possível carregar: "+ex.getMessage();kidsScreen();}
                 });
             }
         });
@@ -420,18 +422,14 @@ public final class MainActivity extends Activity {
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout kidsSide=new FrameLayout(this);
         body.addView(kidsSide,new LinearLayout.LayoutParams(px(225),-1));
-        ImageView kidsSidebarArt=new ImageView(this);kidsSidebarArt.setScaleType(ImageView.ScaleType.FIT_XY);
-        kidsSide.addView(kidsSidebarArt,new FrameLayout.LayoutParams(-1,-1));
-        localArt(kidsSidebarArt,"kids_sidebar");
-        View kidsSideShade=new View(this);kidsSideShade.setBackgroundColor(0x44071824);
-        kidsSide.addView(kidsSideShade,new FrameLayout.LayoutParams(-1,-1));
+        kidsSide.setBackground(shape(0xff26365d,0xffffcc6a));
         ScrollView menuScroll=new ScrollView(this);menuScroll.setBackground(shape(0x661b2536,0xffffcc6a));
         kidsSide.addView(menuScroll,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(6),px(8),px(6),px(9));menuScroll.addView(menu);
         menu.addView(text("⭐ KIDS • CATEGORIAS",14,0xffffdf60,true),lp(-1,41,3));
         menu.addView(button("⌕ BUSCAR POR NOME",this::kidsSearchDialog),lp(-1,45,2));
         menu.addView(button("📺 SÉRIES E DESENHOS XC",this::openKidsSeries),lp(-1,45,2));
-        menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidsScreen();}),lp(-1,45,2));
+        menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidProducer="";kidSearch="";kidsScreen();}),lp(-1,45,2));
         menu.addView(text("POR PRODUTORA",14,0xffffdf60,true),lp(-1,35,2));
         String[] studios={"TODAS","DREAMWORKS","DISNEY","PIXAR","NICKELODEON","CARTOON","BARBIE","PATrULHA CANINA","PEPPA PIG"};
         for(String producer:studios){final String key=producer.equals("TODAS")?"":normalizeProvider(producer);
@@ -482,7 +480,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<ages.length;i++){
             final int age=i;
             Button b=button(ages[i],()->{
-                if(age==4){currentKidCategory="all";kidsScreen();return;}
+                if(age==4){currentKidCategory="age:LIVRE";kidsScreen();return;}
                 // Age-band selection is only possible if the XC category itself declares an age.
                 String token=age==0?"0 A 3":age==1?"4 A 6":age==2?"7 A 9":"10 A 12";
                 for(Cat c:kidsCategories)if(c.name.toUpperCase(Locale.ROOT).contains(token)){
@@ -490,7 +488,8 @@ public final class MainActivity extends Activity {
                 }
                 dialog("Sua lista XC não informa classificação etária por essa faixa. Não vamos atribuir idades sem metadados.");
             });
-            b.setTextColor(0xff172439);b.setTextSize(11);b.setBackground(shape(kidColor(i),0));
+            b.setTextColor(0xff101827);b.setTextSize(11);b.setBackground(shape(kidColor(i),0));
+            b.setOnFocusChangeListener((v,focused)->{b.setBackground(shape(kidColor(age),focused?Color.WHITE:0));b.setElevation(focused?px(8):0);});
             LinearLayout.LayoutParams band=new LinearLayout.LayoutParams(0,px(71),1);
             band.setMargins(px(3),px(2),px(3),px(2));bands.addView(b,band);
         }
@@ -505,7 +504,10 @@ public final class MainActivity extends Activity {
         ScrollView contentScroll=new ScrollView(this);
         main.addView(contentScroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout contents=col();contentScroll.addView(contents);
-        if(!kidsLoaded){
+        if(!kidsLoaded&&!kidsError.isEmpty()){
+            contents.addView(text(kidsError,15,Color.WHITE,false));
+            contents.addView(button("TENTAR NOVAMENTE",()->{kidsError="";kidsScreen();}),lp(-1,48,2));
+        }else if(!kidsLoaded){
             contents.addView(text("CARREGANDO FILMES E CATEGORIAS INFANTIS...",17,0xffdbe4f8,true));
             fetchKids();
         }else{
