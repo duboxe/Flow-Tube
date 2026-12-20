@@ -31,6 +31,20 @@ Uma futura entrada/atalho dentro do Flow Tube pode apenas iniciar o aplicativo c
 - Activity atual usa Android WebView para `https://www.youtube.com/tv`; o README reconhece que isso não equivale ao cliente Cobalt.
 - Os workflows `.github/workflows/android-build.yml` e `.github/workflows/flow-tube-cobalt-native.yml` são separados.
 
+
+## 3.1 Auditoria do APK 2.0.2 enviado nesta conversa
+
+O arquivo recebido `tizentube2.0.2(2).apk` foi inspecionado localmente (manifesto Android e conteúdo ZIP):
+
+- `versionName=2.0.2`, `versionCode=202`.
+- Package id: `io.gh.reisxd.tizentube.cobalt`.
+- `minSdkVersion=24`, `targetSdkVersion=36`, compilado com SDK 36.
+- Contém somente bibliotecas nativas `armeabi-v7a` (`libchrobalt.so` e Crashpad); é um APK ARM32, não universal.
+- Manifesto marca `android:debuggable=true`. Antes de qualquer redistribuição, isso precisa ser esclarecido/corrigido no processo oficial de release, não apenas reempacotado às cegas.
+- Exige OpenGL ES 2.0 e declara Leanback opcional.
+
+Consequência: este APK 2.0.2 pode ser usado apenas como teste inicial em aparelho que aceite apps ARM32. Uma TV Box ARM64-only não será compatível com esse binário. Para a avaliação, preferir também o release oficial 2.0.3 ARM64 quando o dispositivo suportar 64 bits. O APK 2.0.2 enviado não deve ser considerado o candidato final de distribuição.
+
 ## 4. Diferença crítica encontrada no experimento Cobalt existente
 
 O script `cobalt/build-android-arm64.sh` atual faz checkout de `https://github.com/youtube/cobalt.git` em uma revisão fixada. Isso compila Cobalt upstream, não o fork `reisxd/TizenTubeCobalt` v2.0.3. Logo, esse script não deve ser tratado como pipeline capaz de produzir os recursos TizenTube (adblock, SponsorBlock, DeArrow, app local e integrações).
