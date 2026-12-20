@@ -288,53 +288,30 @@ public final class MainActivity extends Activity {
     private boolean isKidsCategory(String name){
         String n=java.text.Normalizer.normalize(name.toUpperCase(Locale.ROOT),java.text.Normalizer.Form.NFD)
             .replaceAll("[^\\p{ASCII}]","");
-        return !adultName(name)&&(n.contains("INFANT")||n.contains("ANIMAC")||n.contains("KIDS")||n.contains("DESENH")||n.contains("CRIANC"));
+        return !adultName(name)&&(n.contains("INFANT")||n.contains("ANIMAC")||n.contains("ANIME")||n.contains("KIDS")||n.contains("DESENH")||n.contains("CRIANC")||n.contains("CARTOON")||n.contains("PIXAR")||n.contains("DREAMWORKS")||n.contains("NICKELODEON")||n.contains("FAMILIA")||n.contains("FAMILY"));
     }
     private void fetchKids(){
         if(kidsLoaded||loadingKids)return;
         loadingKids=true;
         executor.execute(()->{
             try{
-                JSONArray categories=new JSONArray(request(api("get_vod_categories")));
-                List<Cat> eligible=new ArrayList<>();
-                Set<String> ids=new HashSet<>();
-                for(int i=0;i<categories.length();i++){
-                    JSONObject c=categories.optJSONObject(i);
-                    if(c==null)continue;
-                    String name=c.optString("category_name","");
-                    String id=c.optString("category_id","");
-                    if(!id.isEmpty()&&isKidsCategory(name)){
-                        eligible.add(new Cat(id,name));
-                        ids.add(id);
+                List<Cat> eligible=new ArrayList<>();List<Vod> result=new ArrayList<>();Set<Integer> seen=new HashSet<>();
+                if(movieReady){
+                    for(Cat category:movieCats)if(isKidsCategory(category.name))eligible.add(category);
+                    Set<String> ids=new HashSet<>();for(Cat category:eligible)ids.add(category.id);
+                    for(Vod item:movies)if(ids.contains(item.category)&&!adultMovie(item)&&!adultName(item.name)&&seen.add(item.id))result.add(item);
+                }else{
+                    JSONArray categories=new JSONArray(request(api("get_vod_categories")));
+                    for(int i=0;i<categories.length();i++){JSONObject c=categories.optJSONObject(i);if(c==null)continue;String name=c.optString("category_name",""),id=c.optString("category_id","");if(!id.isEmpty()&&isKidsCategory(name))eligible.add(new Cat(id,name));}
+                    for(Cat category:eligible){
+                        try{JSONArray streams=new JSONArray(request(api("get_vod_streams")+"&category_id="+Uri.encode(category.id)));
+                            for(int i=0;i<streams.length();i++){JSONObject item=streams.optJSONObject(i);if(item==null)continue;String name=item.optString("name","Sem título");int id=item.optInt("stream_id",0);if(id<=0||adultName(name)||!seen.add(id))continue;result.add(new Vod(id,name,item.optString("category_id",category.id),item.optString("stream_icon",""),item.optString("container_extension","mp4")));}
+                        }catch(Exception ignored){}
                     }
                 }
-                List<Vod> movies=new ArrayList<>();
-                Set<Integer> seen=new HashSet<>();
-                for(Cat category:eligible){
-                JSONArray streams=new JSONArray(request(api("get_vod_streams")+"&category_id="+Uri.encode(category.id)));
-                for(int i=0;i<streams.length();i++){
-                    JSONObject m=streams.optJSONObject(i);
-                    if(m==null)continue;
-                    String catId=m.optString("category_id",category.id);
-                    if(!ids.contains(catId))continue;
-                    int id=m.optInt("stream_id",0);
-                    if(id<=0||adultName(m.optString("name",""))||!seen.add(id))continue;
-                    movies.add(new Vod(id,m.optString("name","Sem título"),catId,
-                        m.optString("stream_icon",""),m.optString("container_extension","mp4")));
-                }
-                }
-                runOnUiThread(()->{
-                    kidsCategories.clear();kidsCategories.addAll(eligible);
-                    kidsContent.clear();kidsContent.addAll(movies);
-                    kidsLoaded=true;loadingKids=false;
-                    if(kidsMode)kidsScreen();
-                });
-            }catch(Exception ex){
-                runOnUiThread(()->{
-                    loadingKids=false;
-                    if(kidsMode){kidsError="Não foi possível carregar: "+ex.getMessage();kidsScreen();}
-                });
-            }
+                final List<Cat> loadedCategories=eligible;final List<Vod> loadedItems=result;
+                runOnUiThread(()->{kidsCategories.clear();kidsCategories.addAll(loadedCategories);kidsContent.clear();kidsContent.addAll(loadedItems);kidsLoaded=true;loadingKids=false;if(kidsMode)kidsScreen();});
+            }catch(Exception ex){runOnUiThread(()->{loadingKids=false;if(kidsMode){kidsError="Não foi possível carregar o catálogo: "+ex.getMessage();kidsScreen();}});}
         });
     }
     private boolean kidMatches(Vod item){
