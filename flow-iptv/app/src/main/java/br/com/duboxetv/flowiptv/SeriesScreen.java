@@ -120,7 +120,15 @@ final class SeriesScreen {
         for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==activeTab)return;close();host.navigate(ix);});if(i==activeTab)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
         top.addView(button("⌕",this::search),lp(34,39,1));
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
-        ScrollView sidebar=new ScrollView(a);sidebar.setBackground(bg(SIDE,0xff334354));body.addView(sidebar,lp(230,-1,2));
+        FrameLayout sideFrame=new FrameLayout(a);body.addView(sideFrame,lp(230,-1,2));
+        if(mode.equals("anime")||mode.equals("kids")){
+            ImageView sidebarArt=new ImageView(a);sidebarArt.setScaleType(ImageView.ScaleType.FIT_XY);
+            sideFrame.addView(sidebarArt,new FrameLayout.LayoutParams(-1,-1));
+            loadSidebarArt(sidebarArt,mode.equals("anime")?"anime_sidebar":"kids_sidebar");
+        }
+        ScrollView sidebar=new ScrollView(a);
+        sidebar.setBackground(bg(mode.equals("anime")||mode.equals("kids")?0x66151d2c:SIDE,0xff334354));
+        sideFrame.addView(sidebar,new FrameLayout.LayoutParams(-1,-1));
         menu=col();menu.setPadding(px(8),px(8),px(8),px(8));sidebar.addView(menu);
         ScrollView right=new ScrollView(a);seriesScroll=right;right.setFillViewport(false);right.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{if(postersGrid!=null&&loadedPosters<displayedSeries.size()&&y>=content.getHeight()-right.getHeight()-px(300))appendPosters(12);});body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         content=col();content.setPadding(px(8),0,px(2),0);right.addView(content);
@@ -223,6 +231,15 @@ final class SeriesScreen {
         else {int loaded=0;for(Cat c:categories)if(cache.containsKey(c.id))loaded++;if(loaded>=2)return;
             for(Cat c:categories)if(categoryAllowed(c)&&!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
         if(!category.isEmpty()){String target=category;fetchCategory(target,this::render);}
+    }
+    private void loadSidebarArt(ImageView target,String file){
+        try(InputStream input=a.getAssets().open(file+".webp.b64");ByteArrayOutputStream output=new ByteArrayOutputStream()){
+            byte[] buf=new byte[2048];int n;while((n=input.read(buf))!=-1)output.write(buf,0,n);
+            byte[] bytes=Base64.decode(output.toByteArray(),Base64.DEFAULT);
+            BitmapFactory.Options opts=new BitmapFactory.Options();opts.inPreferredConfig=Bitmap.Config.RGB_565;
+            Bitmap bitmap=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+            if(bitmap!=null)target.setImageBitmap(bitmap);
+        }catch(Exception ignored){}
     }
     private void brandArt(LinearLayout tile,String platform){
         String file="";
