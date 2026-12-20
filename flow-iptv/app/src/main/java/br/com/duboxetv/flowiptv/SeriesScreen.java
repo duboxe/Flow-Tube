@@ -53,7 +53,10 @@ final class SeriesScreen {
     private final LinkedHashMap<Integer,Series> searchMatches=new LinkedHashMap<>();
     private int searchGeneration=0;
     private boolean searching=false;
-    private String currentCategory="",currentPlatform="",currentQuery="";
+    private String currentCategory="",currentPlatform="",currentQuery="",categoryFilter="";
+    private boolean focusCategoryResult=false;
+    private View lastMenuSelection;
+    private View selectedPlatformTile;
     private int generation=0, currentPage=0;
     private int lastFocusedSeriesId=0,lastFocusedEpisodeId=0,lastLoadedOffset=0,loadedPosters=0;
     private boolean restoreFocus=false;
@@ -125,7 +128,27 @@ final class SeriesScreen {
         render();
         if(!categoryReady)preload();
     }
-    private void select(String id,String platform){currentCategory=id;currentPlatform=platform;currentPage=0;lastLoadedOffset=0;restoreFocus=false;render();}
+    private void select(String id,String platform){
+        View origin=a.getCurrentFocus();
+        lastMenuSelection=origin!=null&&menu!=null&&isChildOf(origin,menu)?origin:null;
+        currentCategory=id;currentPlatform=platform;currentPage=0;lastLoadedOffset=0;restoreFocus=false;categoryFilter="";
+        focusCategoryResult=true;render();
+    }
+    private boolean isChildOf(View child,ViewGroup ancestor){
+        View v=child;while(v!=null){if(v==ancestor)return true;
+            android.view.ViewParent parent=v.getParent();v=parent instanceof View?(View)parent:null;
+        }return false;
+    }
+    private void keepSelectionFocus(){
+        if(!focusCategoryResult)return;
+        if(firstCard!=null){View focus=firstCard;focus.post(()->{if(focus.isAttachedToWindow()){focus.requestFocus();focusCategoryResult=false;}});return;}
+        if(selectedPlatformTile!=null&&selectedPlatformTile.isAttachedToWindow()){
+            View tile=selectedPlatformTile;
+            tile.post(()->{if(tile.isAttachedToWindow())tile.requestFocus();});
+        }else if(lastMenuSelection!=null&&lastMenuSelection.isAttachedToWindow()){
+            lastMenuSelection.post(lastMenuSelection::requestFocus);
+        }
+    }
     private void search(){
         EditText field=new EditText(a);field.setSingleLine(true);field.setText(currentQuery);
         new AlertDialog.Builder(a).setTitle("Buscar séries").setView(field).setPositiveButton("BUSCAR",(d,w)->{
@@ -213,17 +236,39 @@ final class SeriesScreen {
         else message("Aguardando séries do servidor...");
         content.addView(txt("SÉRIES POR PLATAFORMA (STREAMING)",14,0xffebf1fa,true),lp(-1,36,2));
         GridLayout brands=new GridLayout(a);brands.setColumnCount(7);content.addView(brands,lp(-1,-2,0));
+        selectedPlatformTile=null;
         for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];boolean matched=!matching(platform).isEmpty();
-            if(!matched)continue;
             LinearLayout tile=col();tile.setPadding(px(5),px(5),px(5),px(5));tile.setBackground(bg(brandColors[i],currentPlatform.equals(platform)?CYAN:0xff3b5267));tile.setFocusable(true);tile.setOnFocusChangeListener((v,f)->{tile.setForeground(f?bg(0x00000000,CYAN):null);});
             brandArt(tile,platform);
             TextView title=txt(platform+" SÉRIES",11,Color.WHITE,true);title.setGravity(Gravity.CENTER);tile.addView(title,lp(-1,30,0));
-            tile.setOnClickListener(v->{List<Cat> m=matching(platform);if(!m.isEmpty())select(m.get(0).id,platform);});
+            tile.setOnClickListener(v->{List<Cat> m=matching(platform);
+                if(!m.isEmpty())select(m.get(0).id,platform);
+                else new AlertDialog.Builder(a).setTitle(platform).setMessage("Não há uma categoria com esse nome no servidor XC. O banner fica disponível para quando a categoria for adicionada.").setPositiveButton("OK",null).show();
+            });
+            if(currentPlatform.equals(platform))selectedPlatformTile=tile;
+            if(!matched){tile.setAlpha(.75f);}
             GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(126);p.height=px(116);p.setMargins(px(4),px(4),px(4),px(4));brands.addView(tile,p);
         }
         List<Series> show=new ArrayList<>(found);
         if(currentCategory.equals("home")){List<Series> all=available();if(!all.isEmpty())Collections.shuffle(all,new Random(73));show=all;}
-        content.addView(txt(currentPlatform.isEmpty()?"SÉRIES POPULARES NAS PLATAFORMAS":currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true),lp(-1,38,3));
+        LinearLayout searchRow=row();searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        content.addView(searchRow,lp(-1,48,3));
+        TextView sectionLabel=txt(currentPlatform.isEmpty()?"SÉRIES DISPONÍVEIS":currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true);
+        searchRow.addView(sectionLabel,new LinearLayout.LayoutParams(0,px(43),1));
+        EditText searchField=new EditText(a);
+        searchField.setSingleLine(true);searchField.setTextSize(13);searchField.setTextColor(Color.WHITE);
+        searchField.setHintTextColor(0xffa6b9c9);searchField.setHint("Pesquisar nesta categoria...");
+        searchField.setBackground(bg(0xff1b2a3a,0xff344f68));searchField.setPadding(px(9),0,px(9),0);
+        searchField.setText(categoryFilter);searchField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchRow.addView(searchField,lp(215,37,2));
+        Runnable applyFilter=()->{categoryFilter=searchField.getText().toString().trim();lastLoadedOffset=0;focusCategoryResult=true;render();};
+        searchField.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){applyFilter.run();return true;}return false;});
+        searchRow.addView(button("⌕ BUSCAR",applyFilter),lp(82,39,2));
+        if(!categoryFilter.isEmpty()){
+            List<Series> filtered=new ArrayList<>();
+            for(Series entry:show)if(normalize(entry.title).contains(normalize(categoryFilter)))filtered.add(entry);
+            show=filtered;
+        }
         if(show.isEmpty()){message(searching?"Buscando séries em todas as categorias XC...":"Escolha uma plataforma ou use a busca para encontrar uma série.");}
         GridLayout grid=new GridLayout(a);grid.setColumnCount(6);content.addView(grid,lp(-1,-2,0));postersGrid=grid;
         displayedSeries=show;loadedPosters=0;
@@ -231,6 +276,7 @@ final class SeriesScreen {
             if(index>0){lastLoadedOffset=Math.max(0,index-12);}}
         int start=Math.min(lastLoadedOffset,Math.max(0,show.size()-1));loadedPosters=start;
         appendPosters(24);
+        keepSelectionFocus();
         if(restoreFocus){restoreFocus=false;for(int i=0;i<grid.getChildCount();i++){View child=grid.getChildAt(i);if(child.getTag() instanceof Integer && (Integer)child.getTag()==lastFocusedSeriesId){child.post(child::requestFocus);break;}}}
         ensureData();
     }
