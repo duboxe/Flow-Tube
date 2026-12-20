@@ -38,6 +38,7 @@ final class SeriesScreen {
         String get(String url) throws Exception;
         void image(ImageView target,String url);
         void navigate(int tab);
+        void openTizenTube();
         String base();
         String username();
         String password();
@@ -119,7 +120,7 @@ final class SeriesScreen {
         String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
         int activeTab=mode.equals("kids")?4:mode.equals("anime")?5:mode.equals("dorama")?6:3;
         for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==activeTab)return;close();host.navigate(ix);});if(i==activeTab)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
-        top.addView(button("⌕",this::search),lp(34,39,1));
+        top.addView(button("▶ YOUTUBE",host::openTizenTube),lp(94,39,1));
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout sideFrame=new FrameLayout(a);body.addView(sideFrame,lp(230,-1,2));
 
