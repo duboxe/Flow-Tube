@@ -82,6 +82,7 @@ public final class MainActivity extends Activity {
     private final List<Cat> kidsCategories=new ArrayList<>();
     private String currentKidCategory="all";
     private boolean kidsLoaded=false,loadingKids=false,kidsMode=false;
+    private GamesScreen gamesScreen;
     private LinearLayout drawerChannels,drawerCats;
     private ScrollView drawerChannelScroll;
     private Ch selectedChannel;
@@ -342,13 +343,14 @@ public final class MainActivity extends Activity {
         top.addView(brand,lp(132,-1,0));
         TextView badge=text("★ KIDS",13,0xffffdc55,true);
         badge.setGravity(Gravity.CENTER);badge.setBackground(shape(0xff403019,0xffffce3c));
-        top.addView(badge,lp(69,37,2));
+        // Keep KIDS highlighted in its tab, freeing the nav header.
         String[] names={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};
         for(int i=0;i<names.length;i++){
             final int pos=i;
             Button b=button(names[i],()->{
                 if(pos==0){kidsMode=false;tvScreen();}
                 else if(pos==4)kidsScreen();
+                else if(pos==1)openGames();
                 else dialog("Aba "+names[pos]+" em desenvolvimento.");
             });
             b.setTextSize(10);b.setSingleLine(true);
@@ -444,7 +446,7 @@ public final class MainActivity extends Activity {
             }
             if(count==0)contents.addView(text("Nenhum filme infantil encontrado nas categorias XC.",15,Color.WHITE,false));
         }
-        TextView foot=text("★ KIDS   •   CONTEÚDO DISPONÍVEL PELA API XC   •   IDADES NÃO PRESUMIDAS",11,0xffc0bed6,false);
+        TextView foot=text("● XC ONLINE     •     ★ KIDS     •     CONTEÚDO DISPONÍVEL PELA API XC     •     IDADES NÃO PRESUMIDAS",11,0xffc0bed6,false);
         foot.setPadding(px(14),px(4),px(4),px(4));page.addView(foot,lp(-1,27,0));
     }
     private void playVod(Vod item){
@@ -465,6 +467,68 @@ public final class MainActivity extends Activity {
         });
         player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.play();
     }
+    private void openGames(){
+        if(player!=null){
+            player.release();
+            player=null;
+        }
+        if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
+        video=null;
+        full=false;drawer=false;kidsMode=false;currentSection=1;
+        gamesScreen=new GamesScreen(this,root,executor,new GamesScreen.Host(){
+            @Override public void tv(){tvScreen();}
+            @Override public void kids(){kidsScreen();}
+            @Override public void chooseChannel(String broadcast){openGameChannel(broadcast);}
+            @Override public void exit(){confirmExit();}
+        });
+        gamesScreen.show();
+    }
+    private String normalizeProvider(String value){
+        return java.text.Normalizer.normalize(value.toUpperCase(Locale.ROOT),
+            java.text.Normalizer.Form.NFD)
+            .replaceAll("[^\\p{ASCII}]","")
+            .replaceAll("[^A-Z0-9+]+"," ")
+            .replaceAll("\\s+"," ").trim();
+    }
+    private void openGameChannel(String broadcast){
+        String cleaned=broadcast.replaceAll("(?i)onde assistir\\s*:", "").trim();
+        List<Ch> matching=new ArrayList<>();
+        Set<Integer> seen=new HashSet<>();
+        String[] providers=cleaned.split("[,;/|•]");
+        for(String raw:providers){
+            String token=normalizeProvider(raw);
+            if(token.length()<3)continue;
+            for(List<Ch> group:channelGroups.values()){
+                if(group.isEmpty())continue;
+                Ch channel=group.get(0);
+                String channelName=normalizeProvider(channel.name);
+                if(channelName.equals(token)||channelName.startsWith(token+" ")||
+                  channelName.contains(" "+token+" ")||
+                  channelName.startsWith(token+" HD")||
+                  (token.equals("SPORTV")&&channelName.startsWith("SPORTV"))){
+                    if(seen.add(channel.id))matching.add(channel);
+                }
+            }
+        }
+        if(matching.isEmpty()){
+            dialog("Não encontrei na sua lista XC um canal correspondente a: "+broadcast+
+                ". Nenhuma transmissão será inventada. Escolha um canal manualmente na aba TV.");
+            return;
+        }
+        // Require selection when the broadcaster has multiple channels or resolutions.
+        CharSequence[] names=new CharSequence[Math.min(matching.size(),45)];
+        for(int i=0;i<names.length;i++)names[i]=matching.get(i).name;
+        new AlertDialog.Builder(this).setTitle("Escolha o canal do jogo")
+            .setItems(names,(d,index)->{
+                Ch chosen=matching.get(index);
+                tvScreen();
+                cat=chosen.category;
+                renderCats();renderChannels();
+                selectedChannel=chosen;
+                play(chosen);
+                enterFullscreen();
+            }).setNegativeButton("CANCELAR",null).show();
+    }
     private void tvScreen(){
         root.removeAllViews();full=false;drawer=false;
         LinearLayout page=col();page.setBackgroundColor(BACK);
@@ -478,12 +542,13 @@ public final class MainActivity extends Activity {
         TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
         connection.setBackground(shape(0xff183e39,0xff286e5c));
         connection.setGravity(Gravity.CENTER);
-        top.addView(connection,lp(72,30,1));
+        // XC connection status is in the footer to leave more space for navigation.
         String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
         for(int i=0;i<tabs.length;i++){
             final int idx=i;
             Button b=button(tabs[i],()->{
                 if(idx==4)kidsScreen();
+                else if(idx==1)openGames();
                 else if(idx==0)tvScreen();
                 else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
             });
@@ -544,7 +609,7 @@ public final class MainActivity extends Activity {
         ScrollView channelScroll=new ScrollView(this);channelScroll.setFillViewport(false);
         center.addView(channelScroll,new LinearLayout.LayoutParams(-1,0,4));
         channelList=col();channelScroll.addView(channelList);
-        footer=text("AO VIVO  •  PROGRAMAÇÃO: SOMENTE QUANDO DISPONÍVEL  •  ← CATEGORIAS  •  OK SELECIONAR",11,0xffaabed2,false);
+        footer=text("● XC ONLINE     •     AO VIVO     •     EPG QUANDO DISPONÍVEL     •     ← CATEGORIAS     •     OK SELECIONAR",11,0xffaabed2,false);
         footer.setBackgroundColor(0xff101113);
         footer.setPadding(px(22),px(6),px(10),px(6));page.addView(footer,lp(-1,34,0));
         renderCats();renderChannels();
