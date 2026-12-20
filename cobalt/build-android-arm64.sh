@@ -7,6 +7,14 @@ COBALT_REF="5207ad9d43b575d5f7f8aa5ff3642b4345810d0d"
 WORKDIR="$HOME/flow-tube-cobalt-native"
 # Lower concurrency to reduce out-of-memory failures on consumer WSL machines.
 COBALT_JOBS="${FLOW_COBALT_JOBS:-2}"
+# --arm32 builds for older Android TV boxes; --arm64 remains the default.
+case "${1:-}" in
+  --arm32) PLATFORM="android-arm" ;;
+  --arm64|--preflight|"") PLATFORM="android-arm64" ;;
+  *) echo "Usage: $0 [--preflight|--arm32|--arm64]" >&2; exit 2 ;;
+esac
+CONFIG="qa"
+OUT_PATH="out/${PLATFORM}_${CONFIG}"
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="$PROJECT_ROOT/cobalt-experimental-output"
 
@@ -23,6 +31,7 @@ if [[ "${1:-}" == "--preflight" ]]; then
   done
   df -h "$HOME" | tail -n 1
   echo "Parallel build jobs: $COBALT_JOBS (override with FLOW_COBALT_JOBS)."
+  echo "Selected target: $PLATFORM"
   echo "IMPORTANT: df shows Linux virtual filesystem, not necessarily Windows physical free space."
   echo "Cobalt native builds require large amounts of disk/RAM and may need compatible Linux toolchains."
   exit 0
@@ -113,16 +122,33 @@ cp "$BANNER" cobalt/shell/android/java/res/drawable-xhdpi/app_banner.png
 # Cobalt's built-in logo image is part of its startup assets; replace with our icon.
 cp "$ICON" cobalt/android/apk/app/src/app/assets/web/cobalt_logo_1024.png
 
-cobalt/build/gn.py -p android-arm64 -C qa --no-rbe
-autoninja -j "$COBALT_JOBS" -C out/android-arm64_qa cobalt/android:cobalt_apk
+cobalt/build/gn.py -p "$PLATFORM" -C "$CONFIG" --no-rbe
+autoninja -j "$COBALT_JOBS" -C "$OUT_PATH" cobalt/android:cobalt_apk
 
-mkdir -p "$OUTPUT_DIR"
-find out/android-arm64_qa -type f -name '*.apk' -path '*/apks/*' \
-  -exec cp -v {} "$OUTPUT_DIR/" \;
-
-echo "Experimental APK output: $OUTPUT_DIR"
-if ! find "$OUTPUT_DIR" -maxdepth 1 -name '*.apk' -print -quit | grep -q .; then
-  echo "ERROR: GN/Ninja returned, but no APK was found. Check output paths." >&2
+# Do not reuse a stale APK or silently package the wrong CPU architecture.
+ARCH="arm64"
+ABI="arm64-v8a"
+if [[ "$PLATFORM" == "android-arm" ]]; then ARCH="arm32"; ABI="armeabi-v7a"; fi
+APK="$OUT_PATH/apks/Cobalt.apk"
+if [[ ! -s "$APK" ]]; then
+  echo "ERROR: new APK missing: $APK" >&2
   exit 1
 fi
+python3 - "$APK" "$ABI" <<'PY_VERIFY'
+import sys, zipfile
+apk, abi = sys.argv[1:]
+with zipfile.ZipFile(apk) as z:
+    libs = [x.filename for x in z.infolist() if x.filename.startswith("lib/") and x.filename.endswith(".so")]
+    expected = "lib/" + abi + "/libchrobalt.so"
+    if expected not in libs:
+        raise SystemExit("Wrong architecture: expected " + expected + ", found " + repr(libs))
+    if "assets/cobalt_shell.pak" not in z.namelist():
+        raise SystemExit("Cobalt shell resources missing from APK")
+    if "classes.dex" not in z.namelist():
+        raise SystemExit("Java bootstrap missing from APK")
+print("Validated native ABI:", abi)
+PY_VERIFY
+mkdir -p "$OUTPUT_DIR"
+cp -v "$APK" "$OUTPUT_DIR/Flow_Tube_Cobalt_${ARCH}_EXPERIMENTAL.apk"
+echo "Experimental APK output: $OUTPUT_DIR/Flow_Tube_Cobalt_${ARCH}_EXPERIMENTAL.apk"
 echo "This does NOT yet contain full Flow Tube branding, tested login, or verified update policy."
