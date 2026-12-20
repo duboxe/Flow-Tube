@@ -54,6 +54,7 @@ final class SeriesScreen {
     private int searchGeneration=0;
     private boolean searching=false;
     private String currentCategory="",currentPlatform="",currentQuery="",categoryFilter="";
+    private String mode="series";
     private boolean focusCategoryResult=false;
     private View lastMenuSelection;
     private View selectedPlatformTile;
@@ -88,7 +89,13 @@ final class SeriesScreen {
     private SharedPreferences prefs(){return a.getSharedPreferences("series_"+host.username().hashCode(),Activity.MODE_PRIVATE);}
     private String normalize(String value){return java.text.Normalizer.normalize(value.toUpperCase(Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("[^\\p{ASCII}]","").replaceAll("[^A-Z0-9+ ]"," ").replaceAll("\\s+"," ").trim();}
     private boolean adult(String name){return normalize(name).matches(".*(ADULTO|ADULT|XXX|PORN|EROTIC).*");}
-    private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA"))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
+    private boolean categoryAllowed(Cat c){String n=normalize(c.name);if(adult(c.name))return false;
+        if(n.contains("NOVELA")&&!n.contains("BRASIL")&&!n.contains("GLOBO")&&!n.contains("RECORD")&&!n.contains("SBT"))return false;
+        if(mode.equals("anime"))return n.contains("ANIME")||n.contains("ANIMACAO");
+        if(mode.equals("dorama"))return n.contains("DORAMA");
+        return !n.contains("ANIME")&&!n.contains("ANIMACAO")&&!n.contains("DORAMA");}
+    void showMode(String newMode){if(!newMode.equals(mode)){mode=newMode;currentCategory="home";currentPlatform="";currentQuery="";categoryFilter="";lastFocusedSeriesId=0;restoreFocus=false;}show();}
+    private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA")&&(n.contains("BRASIL")||n.contains("GLOBO")||n.contains("RECORD")||n.contains("SBT")))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
     void preload(){
         if(categoryReady||loading)return;
         loading=true;
@@ -108,7 +115,8 @@ final class SeriesScreen {
         LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff101113);top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
         LinearLayout brand=col();brand.addView(txt("◆ FLOW IPTV",15,CYAN,true));brand.addView(txt("Dev. Du Boxe TV",9,0xffd3d3d3,false));top.addView(brand,lp(155,-1,0));
         String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
-        for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==3)return;close();host.navigate(ix);});if(i==3)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
+        int activeTab=mode.equals("anime")?5:mode.equals("dorama")?6:3;
+        for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==activeTab)return;close();host.navigate(ix);});if(i==activeTab)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
         top.addView(button("⌕",this::search),lp(34,39,1));
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView sidebar=new ScrollView(a);sidebar.setBackground(bg(SIDE,0xff334354));body.addView(sidebar,lp(230,-1,2));
@@ -116,7 +124,7 @@ final class SeriesScreen {
         ScrollView right=new ScrollView(a);seriesScroll=right;right.setFillViewport(false);right.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{if(postersGrid!=null&&loadedPosters<displayedSeries.size()&&y>=content.getHeight()-right.getHeight()-px(300))appendPosters(12);});body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         content=col();content.setPadding(px(8),0,px(2),0);right.addView(content);
         page.addView(txt("● XC ONLINE     •     SÉRIES DO SERVIDOR     •     ◀ ▶ PLATAFORMAS     •     OK SELECIONAR",11,0xff98c4d6,false),lp(-1,28,0));
-        menu.addView(txt("★ MEUS FAVORITOS",15,0xffe8ebef,true),lp(-1,40,2));
+        menu.addView(txt(mode.equals("anime")?"⚡ ANIMES":mode.equals("dorama")?"💗 DORAMAS":"★ MEUS FAVORITOS",15,0xffe8ebef,true),lp(-1,40,2));
         menu.addView(button("⌕ BUSCAR SÉRIES",this::search),lp(-1,45,2));
         menu.addView(button("★ FAVORITOS",()->select("favorites","")),lp(-1,45,2));
         menu.addView(button("▣ TODAS AS SÉRIES",()->select("all","")),lp(-1,45,2));
@@ -124,7 +132,7 @@ final class SeriesScreen {
         menu.addView(button("▶ CONTINUAR",()->select("resume","")),lp(-1,45,2));
         menu.addView(button("▣ SÉRIES POR PLATAFORMA",()->select("home","")),lp(-1,45,2));
         menu.addView(txt("CATEGORIAS DO SERVIDOR",12,0xffc4d6e6,true),lp(-1,39,2));
-        for(Cat c:categories)if(!adult(c.name)){Button item=button(c.name,()->select(c.id,platformFor(c.name)));menu.addView(item,lp(-1,43,2));}
+        for(Cat c:categories)if(categoryAllowed(c)){Button item=button(c.name,()->select(c.id,platformFor(c.name)));menu.addView(item,lp(-1,43,2));}
         render();
         if(!categoryReady)preload();
     }
@@ -162,7 +170,7 @@ final class SeriesScreen {
             String target=normalize(query);int searched=0;
             for(Cat c:new ArrayList<>(categories)){
                 if(version!=searchGeneration||!showing)break;
-                if(adult(c.name))continue;
+                if(!categoryAllowed(c))continue;
                 try{
                     JSONArray json=new JSONArray(host.get(host.api("get_series")+"&category_id="+Uri.encode(c.id)));
                     List<Series> hits=new ArrayList<>();
@@ -186,7 +194,7 @@ final class SeriesScreen {
         });
     }
     private void message(String m){if(content!=null){content.addView(txt(m,15,0xffcad8e3,false),lp(-1,45,4));}}
-    private List<Cat> matching(String platform){List<Cat> out=new ArrayList<>();for(Cat c:categories)if(!adult(c.name)&&(platform.isEmpty()||platformFor(c.name).equals(platform)))out.add(c);return out;}
+    private List<Cat> matching(String platform){List<Cat> out=new ArrayList<>();for(Cat c:categories)if(categoryAllowed(c)&&(platform.isEmpty()||platformFor(c.name).equals(platform)))out.add(c);return out;}
     private void fetchCategory(String id,Runnable completion){
         if(cache.containsKey(id)||!pending.add(id))return;
         final int started=generation;
@@ -198,7 +206,7 @@ final class SeriesScreen {
     }
     private List<Series> available(){if(!currentQuery.isEmpty())return new ArrayList<>(searchMatches.values());LinkedHashMap<Integer,Series> result=new LinkedHashMap<>();List<Cat> wanted;
         if(currentCategory.equals("all")||currentCategory.equals("home")||currentCategory.equals("favorites")||currentCategory.equals("resume")||currentCategory.equals("launch"))wanted=matching("");
-        else{wanted=new ArrayList<>();for(Cat c:categories)if(c.id.equals(currentCategory))wanted.add(c);}
+        else{wanted=new ArrayList<>();for(Cat c:categories)if(c.id.equals(currentCategory)&&categoryAllowed(c))wanted.add(c);}
         int cap=0;for(Cat c:wanted){List<Series> list=cache.get(c.id);if(list==null)continue;for(Series s:list){if(!currentQuery.isEmpty()&&!normalize(s.title).contains(normalize(currentQuery)))continue;
             if(currentCategory.equals("favorites")&&!prefs().getBoolean("fav_"+s.id,false))continue;
             if(currentCategory.equals("resume")&&!prefs().getBoolean("seen_"+s.id,false))continue;
@@ -212,7 +220,7 @@ final class SeriesScreen {
         String category="";
         if(!currentPlatform.isEmpty()){for(Cat c:matching(currentPlatform))if(!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
         else {int loaded=0;for(Cat c:categories)if(cache.containsKey(c.id))loaded++;if(loaded>=2)return;
-            for(Cat c:categories)if(!adult(c.name)&&!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
+            for(Cat c:categories)if(categoryAllowed(c)&&!cache.containsKey(c.id)&&!pending.contains(c.id)){category=c.id;break;}}
         if(!category.isEmpty()){String target=category;fetchCategory(target,this::render);}
     }
     private void brandArt(LinearLayout tile,String platform){
@@ -234,10 +242,14 @@ final class SeriesScreen {
         if(hero==null){for(List<Series> list:cache.values()){if(!list.isEmpty()){hero=list.get(0);break;}}}
         if(hero!=null)hero(content,hero);
         else message("Aguardando séries do servidor...");
-        content.addView(txt("SÉRIES POR PLATAFORMA (STREAMING)",14,0xffebf1fa,true),lp(-1,36,2));
+        content.addView(txt(mode.equals("anime")?"ANIMES POR CATEGORIA":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES POR PLATAFORMA (STREAMING)",14,0xffebf1fa,true),lp(-1,36,2));
         GridLayout brands=new GridLayout(a);brands.setColumnCount(7);content.addView(brands,lp(-1,-2,0));
         selectedPlatformTile=null;
-        for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];boolean matched=!matching(platform).isEmpty();
+        for(int i=0;i<platforms.length;i++){final int index=i;String platform=platforms[i];
+            if(mode.equals("series")&&(platform.equals("ANIMES")||platform.equals("ANIMAÇÃO")||platform.equals("DORAMA")))continue;
+            if(mode.equals("anime")&&!(platform.equals("ANIMES")||platform.equals("ANIMAÇÃO")))continue;
+            if(mode.equals("dorama")&&!platform.equals("DORAMA"))continue;
+            boolean matched=!matching(platform).isEmpty();
             LinearLayout tile=col();tile.setPadding(px(5),px(5),px(5),px(5));tile.setBackground(bg(brandColors[i],currentPlatform.equals(platform)?CYAN:0xff3b5267));tile.setFocusable(true);tile.setOnFocusChangeListener((v,f)->{tile.setForeground(f?bg(0x00000000,CYAN):null);});
             brandArt(tile,platform);
             TextView title=txt(platform+" SÉRIES",11,Color.WHITE,true);title.setGravity(Gravity.CENTER);tile.addView(title,lp(-1,30,0));
@@ -253,7 +265,7 @@ final class SeriesScreen {
         if(currentCategory.equals("home")){List<Series> all=available();if(!all.isEmpty())Collections.shuffle(all,new Random(73));show=all;}
         LinearLayout searchRow=row();searchRow.setGravity(Gravity.CENTER_VERTICAL);
         content.addView(searchRow,lp(-1,48,3));
-        TextView sectionLabel=txt(currentPlatform.isEmpty()?"SÉRIES DISPONÍVEIS":currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true);
+        TextView sectionLabel=txt(currentPlatform.isEmpty()?(mode.equals("anime")?"ANIMES DISPONÍVEIS":mode.equals("dorama")?"DORAMAS DISPONÍVEIS":"SÉRIES DISPONÍVEIS"):currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true);
         searchRow.addView(sectionLabel,new LinearLayout.LayoutParams(0,px(43),1));
         EditText searchField=new EditText(a);
         searchField.setSingleLine(true);searchField.setTextSize(13);searchField.setTextColor(Color.WHITE);
