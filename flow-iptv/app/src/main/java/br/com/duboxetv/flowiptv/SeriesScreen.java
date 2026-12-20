@@ -52,6 +52,12 @@ final class SeriesScreen {
     private final Map<String,List<Series>> cache=new LinkedHashMap<>();
     private String currentCategory="",currentPlatform="",currentQuery="";
     private int generation=0, currentPage=0;
+    private int lastFocusedSeriesId=0,lastFocusedEpisodeId=0,lastLoadedOffset=0,loadedPosters=0;
+    private boolean restoreFocus=false;
+    private GridLayout postersGrid;
+    private ScrollView seriesScroll;
+    private List<Series> displayedSeries=new ArrayList<>();
+    private final Runnable saveProgress=new Runnable(){@Override public void run(){if(player!=null&&fullscreen){save();handler.postDelayed(this,5000);}}};
     private boolean loading=false,categoryReady=false,detail=false,fullscreen=false;
     private LinearLayout content,menu;
     private View firstCard;
@@ -60,8 +66,8 @@ final class SeriesScreen {
     private PlayerView video;
     private Series selected;
     private Episode selectedEpisode;
-    private final String[] platforms={"NETFLIX","MAX","DISNEY","PRIME VIDEO","APPLE TV","STAR+","GLOBOPLAY","PARAMOUNT","AMC"};
-    private final int[] brandColors={0xffb81424,0xff6431aa,0xff1174c2,0xff1298cd,0xff2e3541,0xff1c273c,0xffe6003d,0xff2576d0,0xff573a22};
+    private final String[] platforms={"NETFLIX","MAX","DISNEY","PRIME VIDEO","APPLE TV","STAR+","GLOBOPLAY","PARAMOUNT","AMC","BRASIL PARALELO","ANIMES","ANIMAÇÃO","DORAMA","NOVELAS"};
+    private final int[] brandColors={0xffb81424,0xff6431aa,0xff1174c2,0xff1298cd,0xff2e3541,0xff1c273c,0xffe6003d,0xff2576d0,0xff573a22,0xff323c47,0xff963c42,0xff2785ad,0xff7a537c,0xff453049};
     private static class Cat{String id,name;Cat(String i,String n){id=i;name=n;}}
     private static class Series{int id;String title,poster,category;Series(int i,String t,String p,String c){id=i;title=t;poster=p;category=c;}}
     private static class Episode{int id;String name,ext;int season,number;Episode(int id,String name,String ext,int s,int n){this.id=id;this.name=name;this.ext=ext;season=s;number=n;}}
@@ -76,7 +82,7 @@ final class SeriesScreen {
     private SharedPreferences prefs(){return a.getSharedPreferences("series_"+host.username().hashCode(),Activity.MODE_PRIVATE);}
     private String normalize(String value){return java.text.Normalizer.normalize(value.toUpperCase(Locale.ROOT),java.text.Normalizer.Form.NFD).replaceAll("[^\\p{ASCII}]","").replaceAll("[^A-Z0-9+ ]"," ").replaceAll("\\s+"," ").trim();}
     private boolean adult(String name){return normalize(name).matches(".*(ADULTO|ADULT|XXX|PORN|EROTIC).*");}
-    private String platformFor(String name){String n=normalize(name);if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
+    private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA"))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
     void preload(){
         if(categoryReady||loading)return;
         loading=true;
@@ -101,10 +107,11 @@ final class SeriesScreen {
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView sidebar=new ScrollView(a);sidebar.setBackground(bg(SIDE,0xff334354));body.addView(sidebar,lp(230,-1,2));
         menu=col();menu.setPadding(px(8),px(8),px(8),px(8));sidebar.addView(menu);
-        ScrollView right=new ScrollView(a);right.setFillViewport(false);body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+        ScrollView right=new ScrollView(a);seriesScroll=right;right.setFillViewport(false);right.setOnScrollChangeListener((View v,int x,int y,int oldX,int oldY)->{if(postersGrid!=null&&loadedPosters<displayedSeries.size()&&y>=content.getHeight()-right.getHeight()-px(300))appendPosters(12);});body.addView(right,new LinearLayout.LayoutParams(0,-1,1));
         content=col();content.setPadding(px(8),0,px(2),0);right.addView(content);
         page.addView(txt("● XC ONLINE     •     SÉRIES DO SERVIDOR     •     ◀ ▶ PLATAFORMAS     •     OK SELECIONAR",11,0xff98c4d6,false),lp(-1,28,0));
         menu.addView(txt("★ MEUS FAVORITOS",15,0xffe8ebef,true),lp(-1,40,2));
+        menu.addView(button("⌕ BUSCAR SÉRIES",this::search),lp(-1,45,2));
         menu.addView(button("★ FAVORITOS",()->select("favorites","")),lp(-1,45,2));
         menu.addView(button("▣ TODAS AS SÉRIES",()->select("all","")),lp(-1,45,2));
         menu.addView(button("✨ LANÇAMENTOS",()->select("launch","")),lp(-1,45,2));
@@ -115,7 +122,7 @@ final class SeriesScreen {
         render();
         if(!categoryReady)preload();
     }
-    private void select(String id,String platform){currentCategory=id;currentPlatform=platform;currentPage=0;render();}
+    private void select(String id,String platform){currentCategory=id;currentPlatform=platform;currentPage=0;lastLoadedOffset=0;restoreFocus=false;render();}
     private void search(){
         EditText field=new EditText(a);field.setSingleLine(true);field.setText(currentQuery);
         new AlertDialog.Builder(a).setTitle("Buscar séries").setView(field).setPositiveButton("BUSCAR",(d,w)->{currentQuery=field.getText().toString().trim();currentCategory="all";render();}).setNegativeButton("Cancelar",null).show();
@@ -151,7 +158,7 @@ final class SeriesScreen {
     }
     private void brandArt(LinearLayout tile,String platform){
         String file="";
-        if(platform.equals("NETFLIX"))file="netflix";else if(platform.equals("DISNEY"))file="disney";else if(platform.equals("PRIME VIDEO"))file="prime";else if(platform.equals("APPLE TV"))file="apple";else if(platform.equals("GLOBOPLAY"))file="globoplay";
+        if(platform.equals("PARAMOUNT"))file="paramount";else if(platform.equals("BRASIL PARALELO"))file="brasil";else if(platform.equals("ANIMES"))file="anime";else if(platform.equals("ANIMAÇÃO"))file="animacao";else if(platform.equals("DORAMA"))file="dorama";else if(platform.equals("NOVELAS"))file="novela";else if(platform.equals("NETFLIX"))file="netflix";else if(platform.equals("DISNEY"))file="disney";else if(platform.equals("PRIME VIDEO"))file="prime";else if(platform.equals("APPLE TV"))file="apple";else if(platform.equals("GLOBOPLAY"))file="globoplay";
         if(file.isEmpty()){TextView name=txt(platform,platform.length()>10?13:18,Color.WHITE,true);name.setGravity(Gravity.CENTER);tile.addView(name,new LinearLayout.LayoutParams(-1,px(77)));return;}
         ImageView image=new ImageView(a);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setAdjustViewBounds(false);tile.addView(image,new LinearLayout.LayoutParams(-1,px(77)));
         try(InputStream input=a.getAssets().open("series_"+file+".webp.b64");ByteArrayOutputStream output=new ByteArrayOutputStream()){
@@ -161,7 +168,7 @@ final class SeriesScreen {
         }catch(Exception e){TextView fallback=txt(platform,15,Color.WHITE,true);fallback.setGravity(Gravity.CENTER);tile.removeView(image);tile.addView(fallback,new LinearLayout.LayoutParams(-1,px(77)));}
     }
     private void render(){
-        if(content==null||!visible())return;content.removeAllViews();firstCard=null;
+        if(content==null||!visible())return;content.removeAllViews();firstCard=null;postersGrid=null;
         if(!categoryReady){message("Carregando categorias de séries do servidor...");return;}
         List<Series> found=available();
         Series hero=found.isEmpty()?null:found.get(0);
@@ -182,16 +189,23 @@ final class SeriesScreen {
         if(currentCategory.equals("home")){List<Series> all=available();if(!all.isEmpty())Collections.shuffle(all,new Random(73));show=all;}
         content.addView(txt(currentPlatform.isEmpty()?"SÉRIES POPULARES NAS PLATAFORMAS":currentPlatform+" • SÉRIES DISPONÍVEIS",15,0xffeff6fa,true),lp(-1,38,3));
         if(show.isEmpty()){message("Escolha uma plataforma. As séries são carregadas diretamente das categorias XC.");}
-        GridLayout grid=new GridLayout(a);grid.setColumnCount(6);content.addView(grid,lp(-1,-2,0));
-        int start=Math.min(currentPage*24,show.size()),end=Math.min(start+24,show.size());
-        for(int i=start;i<end;i++){Series series=show.get(i);addPoster(grid,series);}
-        if(show.size()>24){LinearLayout pages=row();content.addView(pages);if(start>0)pages.addView(button("← ANTERIOR",()->{currentPage=Math.max(0,currentPage-1);render();}));if(end<show.size())pages.addView(button("PRÓXIMA →",()->{currentPage++;render();}));}
+        GridLayout grid=new GridLayout(a);grid.setColumnCount(6);content.addView(grid,lp(-1,-2,0));postersGrid=grid;
+        displayedSeries=show;loadedPosters=0;
+        if(restoreFocus&&lastFocusedSeriesId!=0){int index=-1;for(int i=0;i<show.size();i++)if(show.get(i).id==lastFocusedSeriesId){index=i;break;}
+            if(index>0){lastLoadedOffset=Math.max(0,index-12);}}
+        int start=Math.min(lastLoadedOffset,Math.max(0,show.size()-1));loadedPosters=start;
+        appendPosters(24);
+        if(restoreFocus){restoreFocus=false;for(int i=0;i<grid.getChildCount();i++){View child=grid.getChildAt(i);if(child.getTag() instanceof Integer && (Integer)child.getTag()==lastFocusedSeriesId){child.post(child::requestFocus);break;}}}
         ensureData();
     }
+    private void appendPosters(int n){
+        if(postersGrid==null)return;int finish=Math.min(displayedSeries.size(),loadedPosters+n);
+        for(;loadedPosters<finish;loadedPosters++)addPoster(postersGrid,displayedSeries.get(loadedPosters));
+    }
     private void addPoster(GridLayout grid,Series s){
-        LinearLayout card=col();card.setFocusable(true);card.setPadding(px(3),px(3),px(3),px(3));card.setBackground(bg(0xff192332,0xff324457));card.setOnFocusChangeListener((v,f)->card.setForeground(f?bg(0x00000000,CYAN):null));if(firstCard==null)firstCard=card;
+        LinearLayout card=col();card.setFocusable(true);card.setTag(s.id);card.setPadding(px(3),px(3),px(3),px(3));card.setBackground(bg(0xff192332,0xff324457));card.setOnFocusChangeListener((v,f)->card.setForeground(f?bg(0x00000000,CYAN):null));if(firstCard==null)firstCard=card;
         ImageView cover=new ImageView(a);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(cover,lp(-1,138,0));host.image(cover,s.poster);
-        TextView label=txt((prefs().getBoolean("fav_"+s.id,false)?"★ ":"")+s.title,11,Color.WHITE,true);label.setMaxLines(2);card.addView(label,lp(-1,35,1));card.setOnClickListener(v->details(s));
+        TextView label=txt((prefs().getBoolean("fav_"+s.id,false)?"★ ":"")+s.title,11,Color.WHITE,true);label.setMaxLines(2);card.addView(label,lp(-1,35,1));card.setOnClickListener(v->{lastFocusedSeriesId=s.id;lastLoadedOffset=Math.max(0,loadedPosters-24);details(s);});
         card.setOnLongClickListener(v->{boolean b=!prefs().getBoolean("fav_"+s.id,false);prefs().edit().putBoolean("fav_"+s.id,b).apply();label.setText((b?"★ ":"")+s.title);label.setTextColor(b?0xffffcf45:Color.WHITE);return true;});
         GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=px(132);p.height=px(183);p.setMargins(px(4),px(4),px(4),px(4));grid.addView(card,p);
     }
@@ -222,23 +236,38 @@ final class SeriesScreen {
             LinkedHashMap<String,List<Episode>> seasonsMap=new LinkedHashMap<>();
             if(episodes!=null){Iterator<String> keys=episodes.keys();while(keys.hasNext()){String season=keys.next();JSONArray list=episodes.optJSONArray(season);if(list==null)continue;List<Episode> parts=new ArrayList<>();for(int i=0;i<list.length();i++){JSONObject o=list.optJSONObject(i);if(o==null)continue;int eid=o.optInt("id",0);if(eid<=0)continue;JSONObject epInfo=o.optJSONObject("info");String title=o.optString("title","Episódio "+(i+1));String ext=o.optString("container_extension","mp4");parts.add(new Episode(eid,title,ext,o.optInt("season",0),o.optInt("episode_num",i+1)));}seasonsMap.put(season,parts);}}
             a.runOnUiThread(()->{if(stamp!=generation||!detail)return;description.setText(metadata+"\n"+plot);seasons.removeAllViews();
-                for(Map.Entry<String,List<Episode>> entry:seasonsMap.entrySet()){String season=entry.getKey();List<Episode> eps=entry.getValue();seasons.addView(txt("TEMPORADA "+season+" • "+eps.size()+" EPISÓDIOS",16,CYAN,true),lp(-1,38,1));int num=0;for(Episode ep:eps){seasons.addView(button("▶ "+ep.name,()->resume(s,ep)),lp(-1,44,1));if(++num>=40)break;}}
+                for(Map.Entry<String,List<Episode>> entry:seasonsMap.entrySet()){String season=entry.getKey();List<Episode> eps=entry.getValue();seasons.addView(txt("TEMPORADA "+season+" • "+eps.size()+" EPISÓDIOS",16,CYAN,true),lp(-1,38,1));int num=0;for(Episode ep:eps){long progress=prefs().getLong("episode_"+ep.id,0);boolean watched=prefs().getBoolean("watched_"+ep.id,false);boolean started=prefs().getBoolean("started_"+ep.id,false);
+                    String mark=watched?"✓ ASSISTIDO • ":started?"▶ CONTINUAR • ":"▶ ";
+                    String time=progress>=1000?" ("+String.format(Locale.ROOT,"%02d:%02d",progress/60000,(progress/1000)%60)+")":"";
+                    Button episodeButton=button(mark+ep.name+time,()->resume(s,ep));if(watched)episodeButton.setTextColor(0xff68e8a9);else if(started)episodeButton.setTextColor(0xffffcf55);
+                    episodeButton.setTag(ep.id);seasons.addView(episodeButton,lp(-1,44,1));
+                    if(ep.id==lastFocusedEpisodeId||ep.id==prefs().getInt("last_episode_"+s.id,-1)){episodeButton.post(episodeButton::requestFocus);}
+                    if(++num>=40)break;}}
                 if(seasonsMap.isEmpty())seasons.addView(txt("O servidor não informou episódios para esta série.",14,Color.WHITE,false));
             });
         }catch(Exception e){a.runOnUiThread(()->{if(stamp==generation)description.setText("Não foi possível carregar episódios: "+e.getMessage());});}});
     }
-    private void resume(Series series,Episode e){selectedEpisode=e;long pos=prefs().getLong("episode_"+e.id,0);if(pos<10000){play(series,e,0);return;}
+    private void resume(Series series,Episode e){selectedEpisode=e;lastFocusedEpisodeId=e.id;long pos=prefs().getLong("episode_"+e.id,0);if(pos<10000){play(series,e,0);return;}
         final AlertDialog dlg=new AlertDialog.Builder(a).setTitle("Continuar assistindo?").setMessage("Começar a partir de "+(pos/60000)+" min. Continuando em 5 segundos.").setPositiveButton("Continuar",(d,w)->play(series,e,pos)).setNegativeButton("Do início",(d,w)->play(series,e,0)).create();dlg.show();handler.postDelayed(()->{if(dlg.isShowing()){dlg.dismiss();play(series,e,pos);}},5000);
     }
     private void play(Series s,Episode e,long position){
         save();if(player!=null)player.release();selected=s;selectedEpisode=e;
-        fullscreen=true;detail=false;playerOverlay=new FrameLayout(a);playerOverlay.setBackgroundColor(Color.BLACK);root.addView(playerOverlay,new FrameLayout.LayoutParams(-1,-1));
+        fullscreen=true;detail=false;handler.removeCallbacks(saveProgress);playerOverlay=new FrameLayout(a);playerOverlay.setBackgroundColor(Color.BLACK);root.addView(playerOverlay,new FrameLayout.LayoutParams(-1,-1));
         player=new ExoPlayer.Builder(a).build();video=new PlayerView(a);video.setPlayer(player);video.setUseController(true);playerOverlay.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setFocusable(true);video.requestFocus();
         String ext=e.ext!=null&&e.ext.matches("[A-Za-z0-9]{2,5}")?e.ext:"mp4";String url=host.base()+"/series/"+Uri.encode(host.username())+"/"+Uri.encode(host.password())+"/"+e.id+"."+ext;
-        player.addListener(new Player.Listener(){@Override public void onPlayerError(PlaybackException error){Toast.makeText(a,"Falha de reprodução: "+error.getErrorCodeName(),Toast.LENGTH_LONG).show();}});
-        player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.seekTo(position);player.play();prefs().edit().putBoolean("seen_"+s.id,true).apply();
+        player.addListener(new Player.Listener(){
+            @Override public void onPlayerError(PlaybackException error){save();Toast.makeText(a,"Falha de reprodução: "+error.getErrorCodeName(),Toast.LENGTH_LONG).show();}
+            @Override public void onPlaybackStateChanged(int state){if(state==Player.STATE_ENDED){prefs().edit().putBoolean("watched_"+e.id,true).apply();save();}}
+        });
+        player.setMediaItem(MediaItem.fromUri(url));player.prepare();player.seekTo(position);player.play();
+        prefs().edit().putBoolean("seen_"+s.id,true).putBoolean("started_"+e.id,true).putInt("last_episode_"+s.id,e.id).apply();
+        handler.postDelayed(saveProgress,5000);
     }
-    private void save(){if(player!=null&&selectedEpisode!=null)prefs().edit().putLong("episode_"+selectedEpisode.id,Math.max(0,player.getCurrentPosition())).apply();}
+    private void save(){if(player!=null&&selectedEpisode!=null){long position=Math.max(0,player.getCurrentPosition());long length=player.getDuration();boolean finished=length>0&&position>=Math.max(0,length-45000);
+        SharedPreferences.Editor edit=prefs().edit().putLong("episode_"+selectedEpisode.id,position).putBoolean("started_"+selectedEpisode.id,true);
+        if(finished)edit.putBoolean("watched_"+selectedEpisode.id,true);
+        if(selected!=null)edit.putInt("last_episode_"+selected.id,selectedEpisode.id);
+        edit.apply();}}
     boolean key(KeyEvent e){
         if(!fullscreen||e.getAction()!=KeyEvent.ACTION_DOWN)return false;
         if(e.getKeyCode()==KeyEvent.KEYCODE_BACK){back();return true;}
@@ -246,7 +275,10 @@ final class SeriesScreen {
         if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||e.getKeyCode()==KeyEvent.KEYCODE_ENTER){if(player.isPlaying())player.pause();else player.play();return true;}
         if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_LEFT||e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT){long shift=e.getKeyCode()==KeyEvent.KEYCODE_DPAD_RIGHT?10000:-10000;long p=Math.max(0,player.getCurrentPosition()+shift);if(player.getDuration()>0)p=Math.min(p,player.getDuration());player.seekTo(p);save();return true;}return false;
     }
-    void back(){if(fullscreen){save();if(player!=null){player.release();player=null;}fullscreen=false;if(playerOverlay!=null&&playerOverlay.getParent()!=null)root.removeView(playerOverlay);if(selected!=null)details(selected);else show();}else if(detail)show();else host.navigate(0);}
-    void stop(){showing=false;generation++;save();if(player!=null){player.release();player=null;}fullscreen=false;detail=false;}
+    void back(){if(fullscreen){save();handler.removeCallbacks(saveProgress);if(player!=null){player.release();player=null;}fullscreen=false;
+        if(playerOverlay!=null&&playerOverlay.getParent()!=null)root.removeView(playerOverlay);
+        if(selected!=null)details(selected);else show();
+    }else if(detail){restoreFocus=true;show();}else host.navigate(0);}
+    void stop(){showing=false;generation++;save();handler.removeCallbacks(saveProgress);if(player!=null){player.release();player=null;}fullscreen=false;detail=false;}
     void close(){stop();}
 }
