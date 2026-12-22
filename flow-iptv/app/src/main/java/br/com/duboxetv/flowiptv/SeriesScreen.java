@@ -115,12 +115,11 @@ final class SeriesScreen {
     void show(){
         showing=true;detail=false;fullscreen=false;restoreFocus=restoreFocus||lastFocusedSeriesId!=0;generation++;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(BACK);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff101113);top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
-        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);ImageView brandLogo=new ImageView(a);brandLogo.setImageResource(R.drawable.flow_logo);brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(brandLogo,lp(118,47,0));brand.addView(txt("Dev. Du Boxe TV",9,0xffd3d3d3,false));top.addView(brand,lp(155,-1,0));
-        String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
         int activeTab=mode.equals("kids")?4:mode.equals("anime")?5:mode.equals("dorama")?6:3;
-        for(int i=0;i<tabs.length;i++){final int ix=i;Button b=button(tabs[i],()->{if(ix==activeTab)return;close();host.navigate(ix);});if(i==activeTab)b.setBackground(bg(0xff225a70,CYAN));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);p.setMargins(px(1),0,px(1),0);top.addView(b,p);}
-        top.addView(button("▶ YOUTUBE",host::openTizenTube),lp(94,39,1));
+        page.addView(FlowHeader.create(a,activeTab,new FlowHeader.Navigator(){
+            @Override public void go(int tab){close();host.navigate(tab);}
+            @Override public void youtube(){host.openTizenTube();}
+        }),lp(-1,58,0));
         LinearLayout body=row();body.setPadding(px(10),px(7),px(10),px(7));page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout sideFrame=new FrameLayout(a);body.addView(sideFrame,lp(230,-1,2));
 
