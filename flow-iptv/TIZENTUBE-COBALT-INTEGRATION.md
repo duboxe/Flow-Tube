@@ -2,6 +2,8 @@
 
 Status: planejamento técnico / prova de compatibilidade ARM32. Ainda não é APK integrado.
 
+Branch de trabalho: `integration/flowpro-tizentube-native`.
+
 ## Decisão preservada
 O objetivo é trazer a experiência Cobalt/TizenTube para o Flow IPTV Pro. A implementação pretendida é **nativa**, sem usar Android WebView como player e sem depender de iniciar o APK TizenTube externo. O app principal Flow IPTV Pro deve manter seu catálogo IPTV, login, ExoPlayer e navegação atuais.
 
@@ -34,6 +36,23 @@ Cobalt/Chromium é uma stack nativa grande construída com depot_tools, GN e Nin
 
 ## Por que não foi feita uma simples cópia do APK
 Reempacotar o APK oficial, copiar apenas `libchrobalt.so` ou trocar o package ID não integra corretamente o motor: o Cobalt depende de código Java/JNI, recursos, serviços, assets, configurações e componentes do fork. Uma troca binária de pacote também pode quebrar caminhos e assinatura.
+
+
+## Descoberta técnica adicional no fork v2.0.3
+
+A revisão pública do fork mostra que a Activity Cobalt usa a classe `dev.cobalt.app.MainActivity`, o nome nativo de biblioteca `cobalt`, serviços para processos sandbox e uma configuração `cobalt.APP_URL` apontando para a experiência YouTube TV. Isso confirma que a UI não é um Android WebView convencional: o conteúdo é executado pelo runtime Cobalt/Chromium embarcado.
+
+O alvo GN `//cobalt/android` gera componentes Java e JNI (por exemplo `cobalt_main_java`, bridges de áudio/vídeo e serviços). A integração precisa preservar esses componentes, além do target nativo que gera a biblioteca Cobalt. Não basta incluir somente `libcobalt.so` ou chamar uma URL com WebView.
+
+O template de manifesto do shell de desenvolvimento marca `debuggable=true` e `profileable`; esse manifesto é explicitamente descrito como shell de desenvolvimento/CoAT. Para uma distribuição Flow Pro será necessário criar configuração de release própria, desativar flags de desenvolvimento e revisar permissões. Não reutilizar o APK de desenvolvimento como release.
+
+## Primeira implementação segura escolhida
+
+- Não inserir botão que abra o APK TizenTube externo como se fosse a integração solicitada.
+- Não substituir a tela IPTV nem alterar o player Media3.
+- Não incorporar binários pré-compilados do APK de terceiros sem origem, ABI, licença e compatibilidade de assinatura verificadas.
+- Preparar o port nativo como módulo/target separado do Flow Pro e validar primeiro um shell Cobalt ARM32 com package id Flow próprio.
+- Somente após esse shell funcionar será possível hospedar a Activity Cobalt na navegação do Flow Pro ou fundir o app shell com o módulo IPTV em um único APK. O ciclo de vida da Activity, processos sandbox e recursos devem ser preservados.
 
 ## Fases propostas
 ### Fase 1 — validar dispositivo
