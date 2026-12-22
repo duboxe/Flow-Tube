@@ -373,35 +373,10 @@ public final class MainActivity extends Activity {
         root.removeAllViews();
         LinearLayout page=col();page.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff083b4b,0xff126b70,0xff0d1522}));
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();top.setPadding(px(8),px(5),px(8),px(5));
-        top.setGravity(Gravity.CENTER_VERTICAL);top.setBackgroundColor(0xff151e2d);
-        page.addView(top,lp(-1,65,0));
-        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView brandLogo=new ImageView(this);brandLogo.setImageResource(R.drawable.flow_logo);brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(brandLogo,lp(118,54,0));
-        brand.addView(text("Dev. Du Boxe TV",10,0xffb9c9e5,false));
-        top.addView(brand,lp(132,-1,0));
-        TextView badge=text("★ KIDS",13,0xffffdc55,true);
-        badge.setGravity(Gravity.CENTER);badge.setBackground(shape(0xff403019,0xffffce3c));
-        // Keep KIDS highlighted in its tab, freeing the nav header.
-        String[] names={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
-        for(int i=0;i<names.length;i++){
-            final int pos=i;
-            Button b=button(names[i],()->{
-                if(pos==0){kidsMode=false;tvScreen();}
-                else if(pos==4)kidsScreen();
-                else if(pos==1)openGames();
-                else if(pos==2)openMovies();
-                else if(pos==3)openSeries();
-                else if(pos==5)openAnime();
-                else if(pos==6)openDorama();
-                else dialog("Aba "+names[pos]+" em desenvolvimento.");
-            });
-            b.setTextSize(10);b.setSingleLine(true);b.setTag("kid-tab:"+i);
-            if(i==4)b.setBackground(shape(0xff775b19,0xffffe14b));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(44),1);
-            p.setMargins(px(1),0,px(1),0);top.addView(b,p);
-        }
-        // Sair via Voltar do controle remoto.
+        page.addView(FlowHeader.create(this,4,new FlowHeader.Navigator(){
+            @Override public void go(int tab){navigateFlowTab(tab);}
+            @Override public void youtube(){openTizenTube();}
+        }),lp(-1,58,0));
         LinearLayout body=row();body.setPadding(px(14),px(10),px(14),px(8));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         FrameLayout kidsSide=new FrameLayout(this);
@@ -626,36 +601,10 @@ public final class MainActivity extends Activity {
         if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         stopMovie();currentSection=2;full=false;root.removeAllViews();
         LinearLayout page=col();page.setBackgroundColor(0xff0d131e);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
-        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView brandLogo=new ImageView(this);brandLogo.setImageResource(R.drawable.flow_logo);brandLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(brandLogo,lp(125,48,0));
-        brand.addView(text("Dev. Du Boxe TV",9,0xffd3d3d3,false));
-        top.addView(brand,lp(155,-1,0));
-        TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
-        connection.setBackground(shape(0xff183e39,0xff286e5c));
-        connection.setGravity(Gravity.CENTER);
-        // XC connection status is in the footer to leave more space for navigation.
-        String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
-        for(int i=0;i<tabs.length;i++){
-            final int idx=i;
-            Button b=button(tabs[i],()->{
-                if(idx==4)kidsScreen();
-                else if(idx==1)openGames();
-                else if(idx==2)openMovies();
-                else if(idx==3)openSeries();
-                else if(idx==5)openAnime();
-                else if(idx==6)openDorama();
-                else if(idx==0)tvScreen();
-                else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
-            });
-            b.setTextSize(11);b.setSingleLine(true);
-            if(i==2)b.setBackground(shape(0xff225a70,CYAN));
-            LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(39),1);
-            t.setMargins(px(1),px(3),px(1),px(3));top.addView(b,t);
-        }
-        top.addView(button("▶ YOUTUBE",this::openTizenTube),lp(92,37,1));
-        top.addView(button("⚙",()->dialog("Media3 ativo. Fallback: duas rodadas, TS/HLS e fontes do mesmo canal.")),lp(29,37,1));
+        page.addView(FlowHeader.create(this,2,new FlowHeader.Navigator(){
+            @Override public void go(int tab){navigateFlowTab(tab);}
+            @Override public void youtube(){openTizenTube();}
+        }),lp(-1,58,0));
         LinearLayout body=row();page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView side=new ScrollView(this);body.addView(side,lp(220,-1,3));LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(5),px(6),px(5),px(6));menu.setBackground(shape(0xff151e2b,0xff344254));side.addView(menu);
         ScrollView scroll=new ScrollView(this);body.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));LinearLayout content=col();scroll.addView(content);
@@ -725,6 +674,18 @@ public final class MainActivity extends Activity {
     private void startMovie(Vod v,long pos){if(activeMovie!=v)return;player=new ExoPlayer.Builder(this).build();video=new PlayerView(this);video.setUseController(false);video.setPlayer(player);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setFocusable(false);String ext=v.extension.matches("[A-Za-z0-9]{2,5}")?v.extension:"mp4";player.setMediaItem(MediaItem.fromUri(DNS+"/movie/"+Uri.encode(user)+"/"+Uri.encode(pass)+"/"+v.id+"."+ext));player.seekTo(pos);player.prepare();player.play();}
     private void movieFull(){if(video==null||player==null)return;if(video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);layer=new FrameLayout(this);layer.setBackgroundColor(Color.BLACK);root.addView(layer,new FrameLayout.LayoutParams(-1,-1));layer.addView(video,new FrameLayout.LayoutParams(-1,-1));video.setUseController(true);video.setFocusable(true);video.requestFocus();full=true;}
     private void movieBack(){if(full){saveMovie();if(video!=null&&video.getParent()!=null)((ViewGroup)video.getParent()).removeView(video);root.removeView(layer);full=false;video.setUseController(false);moviePreview.addView(video,new FrameLayout.LayoutParams(-1,-1));moviePreview.requestFocus();}else if(activeMovie!=null)movieScreen();else{stopMovie();tvScreen();}}
+    private void navigateFlowTab(int section){
+        switch(section){
+            case 0:tvScreen();break;
+            case 1:openGames();break;
+            case 2:openMovies();break;
+            case 3:openSeries();break;
+            case 4:kidsScreen();break;
+            case 5:openAnime();break;
+            case 6:openDorama();break;
+            default:break;
+        }
+    }
     private void openTizenTube(){
         final String packageName="io.gh.reisxd.tizentube.cobalt";
         android.content.Intent launch=getPackageManager().getLaunchIntentForPackage(packageName);
@@ -779,6 +740,8 @@ public final class MainActivity extends Activity {
             @Override public void kids(){kidsScreen();}
             @Override public void chooseChannel(String broadcast){openGameChannel(broadcast);}
             @Override public void exit(){confirmExit();}
+            @Override public void navigate(int tab){navigateFlowTab(tab);}
+            @Override public void youtube(){openTizenTube();}
         });
         gamesScreen.show();
     }
@@ -842,38 +805,10 @@ public final class MainActivity extends Activity {
         root.removeAllViews();full=false;drawer=false;
         LinearLayout page=col();page.setBackgroundColor(BACK);
         root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout top=row();top.setBackgroundColor(0xff101113);top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(px(5),px(2),px(5),px(2));page.addView(top,lp(-1,58,0));
-        LinearLayout brand=col();brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.addView(text("◆ FLOW IPTV",15,CYAN,true));
-        brand.addView(text("Dev. Du Boxe TV",9,0xffd3d3d3,false));
-        top.addView(brand,lp(155,-1,0));
-        TextView connection=text("● XC ONLINE",12,0xff74dea9,true);
-        connection.setBackground(shape(0xff183e39,0xff286e5c));
-        connection.setGravity(Gravity.CENTER);
-        // XC connection status is in the footer to leave more space for navigation.
-        String[] tabs={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
-        for(int i=0;i<tabs.length;i++){
-            final int idx=i;
-            Button b=button(tabs[i],()->{
-                if(idx==4)kidsScreen();
-                else if(idx==1)openGames();
-                else if(idx==2)openMovies();
-                else if(idx==3)openSeries();
-                else if(idx==5)openAnime();
-                else if(idx==6)openDorama();
-                else if(idx==0)tvScreen();
-                else dialog("Aba "+tabs[idx]+" em desenvolvimento.");
-            });
-            b.setTextSize(11);b.setSingleLine(true);
-            if(i==0)b.setBackground(shape(0xff225a70,CYAN));
-            LinearLayout.LayoutParams t=new LinearLayout.LayoutParams(0,px(39),1);
-            t.setMargins(px(1),px(3),px(1),px(3));top.addView(b,t);
-        }
-        top.addView(button("⌕",this::searchChannels),lp(29,37,1));
-        top.addView(button("⚙",()->dialog("Media3 ativo. Fallback: duas rodadas, TS/HLS e fontes do mesmo canal.")),lp(29,37,1));
-        // Sair via Voltar do controle remoto.
-
+        page.addView(FlowHeader.create(this,0,new FlowHeader.Navigator(){
+            @Override public void go(int tab){navigateFlowTab(tab);}
+            @Override public void youtube(){openTizenTube();}
+        }),lp(-1,58,0));
         LinearLayout body=row();body.setPadding(px(15),px(10),px(15),px(7));
         page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
         kidsMode=false;currentSection=0;
