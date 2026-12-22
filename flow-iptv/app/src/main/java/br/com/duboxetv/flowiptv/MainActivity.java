@@ -695,8 +695,25 @@ public final class MainActivity extends Activity {
                 movieShelf(content,"",selected.subList(start,end),24);LinearLayout paging=row();content.addView(paging);if(start>0)paging.addView(button("← Anterior",()->{offset[0]=Math.max(0,start-24);moviePageOffset=offset[0];lastMovieFocusedId=0;movieRender.run();}));if(end<selected.size())paging.addView(button("Próxima →",()->{offset[0]=end;moviePageOffset=offset[0];lastMovieFocusedId=0;movieRender.run();}));}
         };
         movieRender=render;menu.addView(button("⌕ BUSCAR",()->{EditText input=new EditText(this);input.setText(movieQuery);new AlertDialog.Builder(this).setTitle("Buscar filmes").setView(input).setPositiveButton("BUSCAR",(d,w)->{movieQuery=input.getText().toString();offset[0]=0;moviePageOffset=0;lastMovieFocusedId=0;render.run();}).setNegativeButton("Cancelar",null).show();}),lp(-1,45,2));
-        String[] keys={"home","fav","resume","all"},labels={"⌂ INÍCIO","★ FAVORITOS","▶ CONTINUAR","TODOS OS FILMES"};for(int i=0;i<keys.length;i++){final String key=keys[i];menu.addView(button(labels[i],()->{movieCategory=key;movieQuery="";offset[0]=0;moviePageOffset=0;lastMovieFocusedId=0;render.run();}),lp(-1,45,2));}
-        for(Cat c:movieCats)menu.addView(button(c.name,()->{Runnable select=()->{movieCategory=c.id;movieQuery="";render.run();};if(adultName(c.name))parental(select);else select.run();}),lp(-1,45,2));
+        String[] keys={"home","fav","resume","all"},labels={"⌂ INÍCIO","★ FAVORITOS","▶ CONTINUAR","TODOS OS FILMES"};
+        for(int i=0;i<keys.length;i++){
+            final String key=keys[i];
+            Button item=button(labels[i],()->{
+                View origin=getCurrentFocus();movieCategory=key;movieQuery="";offset[0]=0;moviePageOffset=0;lastMovieFocusedId=0;render.run();
+                if(origin!=null)origin.post(()->{if(origin.isAttachedToWindow())origin.requestFocus();});
+            });
+            item.setTag("movie-menu:"+key);menu.addView(item,lp(-1,45,2));
+        }
+        for(Cat c:movieCats){
+            Button categoryButton=button(c.name,()->{
+                Runnable select=()->{
+                    View origin=getCurrentFocus();movieCategory=c.id;movieQuery="";render.run();
+                    if(origin!=null)origin.post(()->{if(origin.isAttachedToWindow())origin.requestFocus();});
+                };
+                if(adultName(c.name))parental(select);else select.run();
+            });
+            categoryButton.setTag("movie-category:"+c.id);menu.addView(categoryButton,lp(-1,45,2));
+        }
         page.addView(text("● XC ONLINE  •  Segure OK para favoritar",12,0xff74dea9,true),lp(-1,30,2));render.run();
     }
     private void movieDetails(Vod v){
