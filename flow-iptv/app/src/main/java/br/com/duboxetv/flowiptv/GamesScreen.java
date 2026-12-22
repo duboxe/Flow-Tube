@@ -23,7 +23,7 @@ import org.json.*;
 
 /** Native Android TV games tab. Only displays remote data; server remains read-only. */
 final class GamesScreen {
-  interface Host { void tv(); void movies(); void series(); void kids(); void chooseChannel(String channels); void exit(); }
+  interface Host { void tv(); void movies(); void series(); void kids(); void chooseChannel(String channels); void exit(); void navigate(int tab); void youtube(); }
   private static final int CYAN=0xff00cfff;
   // Fixed compatibility endpoint supplied by the server administrator.
   private static final String DEFAULT_SOURCE="http://216.22.5.34/unimax/jogos/compat.php?route=hoje&flow=1";
@@ -82,27 +82,10 @@ final class GamesScreen {
     root.removeAllViews();
     LinearLayout page=col();page.setBackgroundColor(0xff070a0e);
     root.addView(page,new FrameLayout.LayoutParams(-1,-1));
-    LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);
-    top.setBackgroundColor(0xf40e1015);top.setPadding(px(7),px(2),px(7),px(2));
-    page.addView(top,lp(-1,59,0));
-    LinearLayout brand=col();brand.addView(label("◆ FLOW IPTV",15,CYAN,true));
-    brand.addView(label("Dev. Du Boxe TV",9,0xffd1dbe1,false));
-    top.addView(brand,lp(155,-1,1));
-    String[] sections={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
-    for(int i=0;i<sections.length;i++){
-      final int index=i;Button button=btn(sections[i],()->{
-        if(index==0)host.tv();
-        else if(index==1)show();
-        else if(index==2)host.movies();
-        else if(index==3)host.series();
-        else if(index==4)host.kids();
-        else new AlertDialog.Builder(activity).setMessage("Esta aba ainda está em desenvolvimento.").setPositiveButton("OK",null).show();
-      });
-      if(i==1)button.setBackground(shape(0xff124052,CYAN));
-      LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(40),1);
-      p.setMargins(px(1),0,px(1),0);top.addView(button,p);
-    }
-
+    page.addView(FlowHeader.create(activity,1,new FlowHeader.Navigator(){
+      @Override public void go(int tab){host.navigate(tab);}
+      @Override public void youtube(){host.youtube();}
+    }),lp(-1,58,0));
 
     FrameLayout background=new FrameLayout(activity);
     page.addView(background,new LinearLayout.LayoutParams(-1,0,1));
