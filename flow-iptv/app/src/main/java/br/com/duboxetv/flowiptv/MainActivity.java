@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private final List<Vod> kidsContent=new ArrayList<>();
     private final List<Cat> kidsCategories=new ArrayList<>();
     private String currentKidCategory="all";
+    private String lastKidsFocusTag="";
     private String kidSearch="",kidProducer="";
     private String kidsError="";
     private boolean kidsLoaded=false,loadingKids=false,kidsMode=false;
@@ -361,6 +362,10 @@ public final class MainActivity extends Activity {
         return colors[Math.abs(index)%colors.length];
     }
     private void kidsScreen(){
+        if(currentSection==4){
+            View focused=getCurrentFocus();
+            if(focused!=null&&focused.getTag() instanceof String)lastKidsFocusTag=(String)focused.getTag();
+        }
         if((currentSection==3||currentSection==5||currentSection==6||currentSection==7)&&seriesScreen!=null)seriesScreen.stop();
         kidsMode=true;currentSection=4;full=false;drawer=false;
         if(player!=null){player.release();player=null;}
@@ -378,7 +383,7 @@ public final class MainActivity extends Activity {
         TextView badge=text("★ KIDS",13,0xffffdc55,true);
         badge.setGravity(Gravity.CENTER);badge.setBackground(shape(0xff403019,0xffffce3c));
         // Keep KIDS highlighted in its tab, freeing the nav header.
-        String[] names={"TV","JOGOS","FILMES","SÉRIES","KIDS","ANIME","DORAMA"};
+        String[] names={"📺 TV","⚽ JOGOS","🎬 FILMES","📺 SÉRIES","⭐ KIDS","⚡ ANIME","💗 DORAMA"};
         for(int i=0;i<names.length;i++){
             final int pos=i;
             Button b=button(names[i],()->{
@@ -391,7 +396,7 @@ public final class MainActivity extends Activity {
                 else if(pos==6)openDorama();
                 else dialog("Aba "+names[pos]+" em desenvolvimento.");
             });
-            b.setTextSize(10);b.setSingleLine(true);
+            b.setTextSize(10);b.setSingleLine(true);b.setTag("kid-tab:"+i);
             if(i==4)b.setBackground(shape(0xff775b19,0xffffe14b));
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,px(44),1);
             p.setMargins(px(1),0,px(1),0);top.addView(b,p);
@@ -406,19 +411,19 @@ public final class MainActivity extends Activity {
         kidsSide.addView(menuScroll,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout menu=col();movieMenu=menu;menu.setPadding(px(6),px(8),px(6),px(9));menuScroll.addView(menu);
         menu.addView(text("🧸 FLOW KIDS • AVENTURAS",14,0xffa6fff0,true),lp(-1,41,3));
-        menu.addView(button("⌕ BUSCAR POR NOME",this::kidsSearchDialog),lp(-1,45,2));
-        menu.addView(button("📺 SÉRIES E DESENHOS XC",this::openKidsSeries),lp(-1,45,2));
-        menu.addView(button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidProducer="";kidSearch="";kidsScreen();}),lp(-1,45,2));
+        Button kidSearchButton=button("⌕ BUSCAR POR NOME",this::kidsSearchDialog);kidSearchButton.setTag("kid-search");menu.addView(kidSearchButton,lp(-1,45,2));
+        Button kidSeriesButton=button("📺 SÉRIES E DESENHOS XC",this::openKidsSeries);kidSeriesButton.setTag("kid-series");menu.addView(kidSeriesButton,lp(-1,45,2));
+        Button kidAllButton=button("♥ TUDO PARA CRIANÇAS",()->{currentKidCategory="all";kidProducer="";kidSearch="";kidsScreen();});kidAllButton.setTag("kid-all");menu.addView(kidAllButton,lp(-1,45,2));
         menu.addView(text("POR PRODUTORA",14,0xffffdf60,true),lp(-1,35,2));
         String[] studios={"TODAS","DREAMWORKS","DISNEY","PIXAR","NICKELODEON","CARTOON","BARBIE","PATRULHA CANINA","PEPPA PIG","GALINHA PINTADINHA","MUNDO BITA","BLUEY","POCOYO","BOB ESPONJA","TURMA DA MÔNICA","MICKEY","MIRACULOUS"};
         for(String producer:studios){final String key=producer.equals("TODAS")?"":normalizeProvider(producer);
-            Button studio=button("★ "+producer,()->{kidProducer=key;kidsScreen();});
+            Button studio=button("★ "+producer,()->{kidProducer=key;kidsScreen();});studio.setTag("kid-producer:"+key);
             if(kidProducer.equals(key))studio.setBackground(shape(0xff225569,0xff00d8ff));
             menu.addView(studio,lp(-1,38,1));
         }
         menu.addView(text("CATEGORIAS INFANTIS",14,0xffffdf60,true),lp(-1,38,3));
         for(Cat c:kidsCategories){
-            Button b=button("★ "+c.name,()->{currentKidCategory=c.id;kidsScreen();});
+            Button b=button("★ "+c.name,()->{currentKidCategory=c.id;kidsScreen();});b.setTag("kid-category:"+c.id);
             b.setTextSize(12);b.setSingleLine(true);b.setEllipsize(TextUtils.TruncateAt.END);
             if(c.id.equals(currentKidCategory))b.setBackground(shape(0xff955c21,0xffffd155));
             menu.addView(b,lp(-1,47,2));
@@ -456,7 +461,7 @@ public final class MainActivity extends Activity {
         LinearLayout kidsSearchLine=row();kidsSearchLine.setGravity(Gravity.CENTER_VERTICAL);
         main.addView(kidsSearchLine,lp(-1,45,1));
         kidsSearchLine.addView(text("FILMES E DESENHOS DISPONÍVEIS",14,0xffdbe4f8,true),new LinearLayout.LayoutParams(0,px(42),1));
-        EditText kidsInline=new EditText(this);kidsInline.setSingleLine(true);kidsInline.setText(kidSearch);
+        EditText kidsInline=new EditText(this);kidsInline.setTag("kid-search-input");kidsInline.setSingleLine(true);kidsInline.setText(kidSearch);
         kidsInline.setTextColor(Color.WHITE);kidsInline.setHintTextColor(0xffbdccda);kidsInline.setTextSize(12);
         kidsInline.setHint("Buscar nome...");kidsInline.setBackground(shape(0xff19314a,CYAN));
         kidsSearchLine.addView(kidsInline,lp(190,38,2));
@@ -501,6 +506,13 @@ public final class MainActivity extends Activity {
         }
         TextView foot=text("● XC ONLINE     •     ★ KIDS     •     CONTEÚDO DISPONÍVEL PELA API XC     •     IDADES NÃO PRESUMIDAS",11,0xffc0bed6,false);
         foot.setPadding(px(14),px(4),px(4),px(4));page.addView(foot,lp(-1,27,0));
+        if(!lastKidsFocusTag.isEmpty()){
+            String restoreTag=lastKidsFocusTag;
+            page.post(()->{
+                View target=root.findViewWithTag(restoreTag);
+                if(target!=null&&target.isFocusable())target.requestFocus();
+            });
+        }
     }
     private void playVod(Vod item){
         if(!kidsMode)return;
