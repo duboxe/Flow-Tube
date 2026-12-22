@@ -165,18 +165,21 @@ final class SeriesScreen {
     }
     private void keepSelectionFocus(){
         if(!focusCategoryResult)return;
-        View destination=firstCard;
-        if(destination==null&&menu!=null){
-            for(int i=0;i<menu.getChildCount();i++){
-                View candidate=menu.getChildAt(i);
-                if(("category:"+currentCategory).equals(candidate.getTag())){destination=candidate;break;}
-            }
-        }
-        if(destination==null)destination=selectedPlatformTile;
+        // A seleção feita no menu lateral deve continuar focada no mesmo item.
+        // Só muda para o card da plataforma quando a origem foi um card de plataforma.
+        View destination=lastMenuSelection;
+        if(destination==null||!destination.isAttachedToWindow())destination=selectedPlatformTile;
+        if(destination==null)destination=firstCard;
         if(destination==null&&menu!=null&&menu.getChildCount()>1)destination=menu.getChildAt(1);
         if(destination!=null){
             View focus=destination;
-            focus.post(()->{if(focus.isAttachedToWindow()){focus.requestFocus();focusCategoryResult=false;}});
+            focus.post(()->{
+                if(focus.isAttachedToWindow()){
+                    focus.requestFocus();
+                    focusCategoryResult=false;
+                    lastMenuSelection=null;
+                }
+            });
         }
     }
     private void search(){
