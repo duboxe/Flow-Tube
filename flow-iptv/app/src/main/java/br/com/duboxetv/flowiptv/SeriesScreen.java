@@ -21,6 +21,9 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
+import android.webkit.WebView;
+import android.webkit.WebSettings;
+import android.webkit.WebChromeClient;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.PlaybackException;
@@ -42,6 +45,7 @@ final class SeriesScreen {
         String base();
         String username();
         String password();
+        String trailerKey();
     }
     private static final int CYAN=0xff00d8ff, BACK=0xff0a1220, SIDE=0xff151d2c;
     private final Activity a;
@@ -71,6 +75,10 @@ final class SeriesScreen {
     private LinearLayout content,menu;
     private View firstCard;
     private FrameLayout playerOverlay;
+    private WebView trailerWeb;
+    private Runnable trailerRunnable;
+    private int trailerTargetId=0;
+    private final Map<String,String> trailerCache=new LinkedHashMap<>();
     private ExoPlayer player;
     private PlayerView video;
     private Series selected;
@@ -348,8 +356,12 @@ final class SeriesScreen {
         if(postersGrid==null)return;int finish=Math.min(displayedSeries.size(),loadedPosters+n);
         for(;loadedPosters<finish;loadedPosters++)addPoster(postersGrid,displayedSeries.get(loadedPosters));
     }
+    private void clearTrailer(){if(trailerRunnable!=null)handler.removeCallbacks(trailerRunnable);trailerRunnable=null;trailerTargetId=0;if(trailerWeb!=null){try{trailerWeb.stopLoading();trailerWeb.loadUrl("about:blank");trailerWeb.destroy();}catch(Exception ignored){}trailerWeb=null;}if(root!=null){View old=root.findViewWithTag("series-trailer-overlay");if(old!=null&&old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);}}
+    private String findTrailer(String title){try{String q=title.replaceAll("(?i)\\bS[0-9]{1,2}E[0-9]{1,2}\\b"," ").replaceAll("(?i)\\b(1080p|720p|4k|bluray|web-dl|hdtv|x264|x265)\\b"," ").replaceAll("[._]+"," ").trim();if(q.isEmpty())return "";for(String kind:new String[]{"tv","movie"}){String url="https://api.themoviedb.org/3/search/"+kind+"?api_key="+host.trailerKey()+"&language=pt-BR&query="+Uri.encode(q);JSONArray results=new JSONObject(host.get(url)).optJSONArray("results");if(results==null)continue;for(int i=0;i<Math.min(results.length(),5);i++){JSONObject item=results.optJSONObject(i);if(item==null)continue;int id=item.optInt("id");if(id<=0)continue;String base="https://api.themoviedb.org/3/"+kind+"/"+id+"/videos?api_key="+host.trailerKey();for(String lang:new String[]{"pt-BR","en-US"}){JSONArray videos=new JSONObject(host.get(base+"&language="+lang)).optJSONArray("results");String fallback="";if(videos==null)continue;for(int j=0;j<videos.length();j++){JSONObject v=videos.optJSONObject(j);if(v==null||!"YouTube".equalsIgnoreCase(v.optString("site")))continue;String key=v.optString("key");if(key.isEmpty())continue;if("Trailer".equalsIgnoreCase(v.optString("type"))&&v.optBoolean("official",false))return key;if(fallback.isEmpty()&&("Trailer".equalsIgnoreCase(v.optString("type"))||"Teaser".equalsIgnoreCase(v.optString("type"))))fallback=key;}if(!fallback.isEmpty())return fallback;}}}return "";}catch(Exception ignored){return "";}}
+    private void scheduleTrailer(Series item){clearTrailer();if(item==null||adult(item.title)||adult(item.category))return;trailerTargetId=item.id;final int target=item.id;trailerRunnable=()->{String key=trailerCache.get(item.title);if(key!=null){if(!key.equals("-"))showTrailer(target,key);return;}executor.execute(()->{String found=findTrailer(item.title);trailerCache.put(item.title,found.isEmpty()?"-":found);a.runOnUiThread(()->{if(trailerTargetId==target&&visible()&&!found.isEmpty())showTrailer(target,found);});});};handler.postDelayed(trailerRunnable,2000);}
+    private void showTrailer(int id,String key){if(key==null||key.isEmpty()||trailerTargetId!=id||!visible())return;clearTrailer();trailerTargetId=id;FrameLayout overlay=new FrameLayout(a);overlay.setTag("series-trailer-overlay");FrameLayout.LayoutParams op=new FrameLayout.LayoutParams(-1,-1);op.leftMargin=px(230);op.topMargin=px(58);root.addView(overlay,op);View dim=new View(a);dim.setBackgroundColor(0x88000000);overlay.addView(dim,new FrameLayout.LayoutParams(-1,-1));WebView web=new WebView(a);trailerWeb=web;web.setFocusable(false);web.setFocusableInTouchMode(false);web.setClickable(false);web.setBackgroundColor(Color.BLACK);web.setLayerType(View.LAYER_TYPE_HARDWARE,null);WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setMediaPlaybackRequiresUserGesture(false);web.setWebChromeClient(new WebChromeClient());int w=(int)(a.getResources().getDisplayMetrics().widthPixels*.72f)-px(230);int h=Math.min((int)(w*9f/16f),(int)(a.getResources().getDisplayMetrics().heightPixels*.68f));FrameLayout.LayoutParams vp=new FrameLayout.LayoutParams(-1,h,Gravity.TOP|Gravity.CENTER_HORIZONTAL);vp.leftMargin=px(10);vp.rightMargin=px(10);overlay.addView(web,vp);String html="<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe src='https://www.youtube-nocookie.com/embed/"+key+"?autoplay=1&mute=1&controls=0&playsinline=1&rel=0' allow='autoplay;encrypted-media' ></iframe></body></html>";web.loadDataWithBaseURL("https://www.youtube-nocookie.com",html,"text/html","UTF-8",null);overlay.bringToFront();}
     private void addPoster(GridLayout grid,Series s){
-        LinearLayout card=col();card.setFocusable(true);card.setTag(s.id);card.setPadding(px(3),px(3),px(3),px(3));card.setBackground(bg(0xff192332,0xff324457));card.setOnFocusChangeListener((v,f)->{card.setForeground(f?bg(0x00000000,CYAN):null);if(f){lastFocusedSeriesId=s.id;lastLoadedOffset=Math.max(0,loadedPosters-24);}});if(firstCard==null)firstCard=card;
+        LinearLayout card=col();card.setFocusable(true);card.setTag(s.id);card.setPadding(px(3),px(3),px(3),px(3));card.setBackground(bg(0xff192332,0xff324457));card.setOnFocusChangeListener((v,f)->{card.setForeground(f?bg(0x00000000,CYAN):null);if(f){lastFocusedSeriesId=s.id;lastLoadedOffset=Math.max(0,loadedPosters-24);scheduleTrailer(s);}else if(trailerTargetId==s.id)clearTrailer();});if(firstCard==null)firstCard=card;
         ImageView cover=new ImageView(a);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(cover,lp(-1,138,0));host.image(cover,s.poster);
         TextView label=txt((prefs().getBoolean("fav_"+s.id,false)?"★ ":"")+s.title,11,Color.WHITE,true);label.setMaxLines(2);card.addView(label,lp(-1,35,1));card.setOnClickListener(v->{lastFocusedSeriesId=s.id;lastLoadedOffset=Math.max(0,loadedPosters-24);details(s);});
         card.setOnLongClickListener(v->{boolean b=!prefs().getBoolean("fav_"+s.id,false);prefs().edit().putBoolean("fav_"+s.id,b).apply();label.setText((b?"★ ":"")+s.title);label.setTextColor(b?0xffffcf45:Color.WHITE);return true;});

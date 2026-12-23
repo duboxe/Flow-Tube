@@ -805,6 +805,7 @@ public final class MainActivity extends Activity {
             @Override public String base(){return DNS;}
             @Override public String username(){return user;}
             @Override public String password(){return pass;}
+            @Override public String trailerKey(){return TMDB_TRAILER_KEY;}
         });
     }
     private void openGames(){
