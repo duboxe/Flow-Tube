@@ -909,6 +909,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume(){
         super.onResume();
+        if(!panelToken.isEmpty())schedulePanelHeartbeat();
         if(waitingTizenInstallPermission&&android.os.Build.VERSION.SDK_INT>=26
             &&getPackageManager().canRequestPackageInstalls()){
             waitingTizenInstallPermission=false;
@@ -1823,7 +1824,7 @@ public final class MainActivity extends Activity {
         }else confirmExit();
     }
     @Override protected void onStop(){handler.removeCallbacks(panelHeartbeat);if(seriesScreen!=null)seriesScreen.savePosition();saveMovie();if(player!=null)player.pause();super.onStop();}
-    @Override protected void onResume(){super.onResume();if(!panelToken.isEmpty())schedulePanelHeartbeat();}
+    
     @Override protected void onDestroy(){if(seriesScreen!=null)seriesScreen.stop();saveMovie();
         if(playbackDeadline!=null)handler.removeCallbacks(playbackDeadline);
         handler.removeCallbacks(panelHeartbeat);
