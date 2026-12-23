@@ -800,15 +800,21 @@ public final class MainActivity extends Activity {
         }
     }
     private void openTizenTube(){
+        // Abre o TizenTube Cobalt oficial já instalado, sem recriar o player nem usar WebView.
         final String packageName="io.gh.reisxd.tizentube.cobalt";
         android.content.Intent launch=getPackageManager().getLaunchIntentForPackage(packageName);
         if(launch==null){
             new AlertDialog.Builder(this).setTitle("TizenTube")
-                .setMessage("O TizenTube 2.0.2 ainda não está instalado neste dispositivo. Instale o APK TizenTube separadamente e depois use este atalho. O Flow não compartilha nem solicita novamente seu usuário e senha XC.")
-                .setPositiveButton("OK",null).show();
+                .setMessage("Para abrir o YouTube pelo Flow, instale primeiro o TizenTube Cobalt oficial (v2.0.3). Depois volte ao Flow e selecione YOUTUBE novamente. O aplicativo TizenTube é instalado separadamente; o Flow mantém seu login e seu player IPTV independentes.")
+                .setPositiveButton("BAIXAR TIZENTUBE", (d,w)->{
+                    try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/reisxd/TizenTubeCobalt/releases/latest")));}
+                    catch(Exception error){dialog("Não foi possível abrir a página de download: "+error.getMessage());}
+                })
+                .setNegativeButton("AGORA NÃO",null).show();
             return;
         }
-        try{launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(launch);}
+        try{startActivity(launch);}
         catch(Exception error){dialog("Não foi possível abrir o TizenTube: "+error.getMessage());}
     }
     private void openSeries(){enterSeriesMode(3);}
