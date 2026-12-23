@@ -43,7 +43,7 @@ final class FlowHeader {
             final int tab=i;Button b=button(activity,TABS[i],()->{if(tab!=active)navigator.go(tab);});
             b.setTag("flow-nav-"+i);
             b.setOnFocusChangeListener((v,focused)->b.setBackground(box(activity,focused||tab==active?0xff215a72:0xff192432,focused||tab==active?0xff00d9ff:0)));
-            if(i==active)b.setBackground(box(activity,0xff215a72,0xff00d9ff));
+            if(i==active){b.setBackground(box(activity,0xff215a72,0xff00d9ff));b.setOnClickListener(v->{b.requestFocus();});}
             LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(0,px(activity,44),1f);
             layout.setMargins(px(activity,2),0,px(activity,2),0);header.addView(b,layout);
         }
