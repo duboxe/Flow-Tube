@@ -342,6 +342,9 @@ final class SeriesScreen {
                     int tab=mode.equals("kids")?4:mode.equals("anime")?5:mode.equals("dorama")?6:3;
                     destination=root.findViewWithTag("flow-nav-"+tab);
                 }
+                if(destination==null||!destination.isFocusable()){
+                    destination=(menu!=null&&menu.getChildCount()>1)?menu.getChildAt(1):null;
+                }
             }
             if(destination!=null&&destination.isFocusable()){destination.requestFocus();return true;}
             return false;
