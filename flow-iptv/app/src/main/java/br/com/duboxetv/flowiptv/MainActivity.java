@@ -18,6 +18,7 @@ import android.os.Looper;
 import android.widget.ImageView;
 import android.content.SharedPreferences;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.Map;
