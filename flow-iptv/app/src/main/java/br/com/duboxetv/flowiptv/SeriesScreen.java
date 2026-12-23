@@ -322,12 +322,36 @@ final class SeriesScreen {
         searchField.setSingleLine(true);searchField.setTextSize(13);searchField.setTextColor(Color.WHITE);
         searchField.setHintTextColor(0xffa6b9c9);searchField.setHint("Pesquisar nesta categoria...");
         searchField.setBackground(bg(0xff1b2a3a,0xff344f68));searchField.setPadding(px(9),0,px(9),0);
-        searchField.setText(categoryFilter);searchField.setId(View.generateViewId());searchField.setNextFocusDownId(firstCard!=null?firstCard.getId():View.NO_ID);if(firstCard!=null)firstCard.setNextFocusUpId(searchField.getId());searchField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchField.setText(categoryFilter);searchField.setId(View.generateViewId());searchField.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         searchRow.addView(searchField,lp(215,37,2));
         Runnable applyFilter=()->{categoryFilter=searchField.getText().toString().trim();lastLoadedOffset=0;focusCategoryResult=true;render();};
         searchField.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){applyFilter.run();return true;}return false;});
-        searchRow.addView(button("⌕ BUSCAR",applyFilter),lp(82,39,2));
-        searchRow.addView(button("LIMPAR",()->{categoryFilter="";currentQuery="";currentFranchise="";searchMatches.clear();searching=false;lastLoadedOffset=0;render();}),lp(70,39,2));
+        Button categorySearchButton=button("⌕ BUSCAR",applyFilter);
+        Button categoryClearButton=button("LIMPAR",()->{categoryFilter="";currentQuery="";currentFranchise="";searchMatches.clear();searching=false;lastLoadedOffset=0;render();});
+        searchRow.addView(categorySearchButton,lp(82,39,2));
+        searchRow.addView(categoryClearButton,lp(70,39,2));
+        searchField.setOnKeyListener((view,key,event)->{
+            if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;
+            View destination=null;
+            if(key==KeyEvent.KEYCODE_DPAD_DOWN)destination=firstCard;
+            else if(key==KeyEvent.KEYCODE_DPAD_RIGHT)destination=categorySearchButton;
+            else if(key==KeyEvent.KEYCODE_DPAD_LEFT)destination=selectedPlatformTile!=null?selectedPlatformTile:lastMenuSelection;
+            else if(key==KeyEvent.KEYCODE_DPAD_UP)destination=selectedPlatformTile!=null?selectedPlatformTile:lastMenuSelection;
+            if(destination!=null&&destination.isFocusable()){destination.requestFocus();return true;}
+            return false;
+        });
+        categorySearchButton.setOnKeyListener((view,key,event)->{
+            if(event.getAction()==KeyEvent.ACTION_DOWN){
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT){searchField.requestFocus();return true;}
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN&&firstCard!=null){firstCard.requestFocus();return true;}
+            }return false;
+        });
+        categoryClearButton.setOnKeyListener((view,key,event)->{
+            if(event.getAction()==KeyEvent.ACTION_DOWN){
+                if(key==KeyEvent.KEYCODE_DPAD_LEFT){categorySearchButton.requestFocus();return true;}
+                if(key==KeyEvent.KEYCODE_DPAD_DOWN&&firstCard!=null){firstCard.requestFocus();return true;}
+            }return false;
+        });
         if(!categoryFilter.isEmpty()){
             List<Series> filtered=new ArrayList<>();
             for(Series entry:show)if(normalize(entry.title).contains(normalize(categoryFilter)))filtered.add(entry);
@@ -340,6 +364,12 @@ final class SeriesScreen {
             if(index>0){lastLoadedOffset=Math.max(0,index-12);}}
         int start=Math.min(lastLoadedOffset,Math.max(0,show.size()-1));loadedPosters=start;
         appendPosters(24);
+        if(firstCard!=null){
+            firstCard.setNextFocusUpId(searchField.getId());
+            searchField.setNextFocusDownId(firstCard.getId());
+            categorySearchButton.setNextFocusDownId(firstCard.getId());
+            categoryClearButton.setNextFocusDownId(firstCard.getId());
+        }
         keepSelectionFocus();
         if(restoreFocus){restoreFocus=false;for(int i=0;i<grid.getChildCount();i++){View child=grid.getChildAt(i);if(child.getTag() instanceof Integer && (Integer)child.getTag()==lastFocusedSeriesId){child.post(child::requestFocus);break;}}}
         ensureData();
