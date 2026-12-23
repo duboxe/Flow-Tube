@@ -99,14 +99,15 @@ final class SeriesScreen {
         return !n.contains("ANIME")&&!n.contains("CRUNCHYROLL")&&!n.contains("ANIMACAO")&&!n.contains("DORAMA");}
     void showMode(String newMode){if(!newMode.equals(mode)){mode=newMode;currentCategory="home";currentPlatform="";currentQuery="";categoryFilter="";currentFranchise="";lastFocusedSeriesId=0;restoreFocus=false;}show();}
     private String platformFor(String name){String n=normalize(name);if(n.contains("BRASIL PARALELO"))return "BRASIL PARALELO";if(n.contains("ANIMACAO"))return "ANIMAÇÃO";if(n.contains("CRUNCHYROLL"))return "CRUNCHYROLL";if(n.contains("ANIMES")||n.contains("ANIME"))return "ANIMES";if(n.contains("DORAMA"))return "DORAMA";if(n.contains("NOVELA")&&(n.contains("BRASIL")||n.contains("GLOBO")||n.contains("RECORD")||n.contains("SBT")))return "NOVELAS";if(n.contains("NETFLIX"))return "NETFLIX";if(n.contains("GLOBOPLAY")||n.contains("GLOBO PLAY"))return "GLOBOPLAY";if(n.contains("DISNEY"))return "DISNEY";if(n.contains("PRIME")||n.contains("AMAZON"))return "PRIME VIDEO";if(n.contains("APPLE"))return "APPLE TV";if(n.contains("PARAMOUNT"))return "PARAMOUNT";if(n.contains("STAR+"))return "STAR+";if(n.contains("HBO")||n.matches(".*\\bMAX\\b.*"))return "MAX";if(n.contains("AMC"))return "AMC";return "";}
-    void preload(){
-        if(categoryReady||loading)return;
+    void preload(){preload(null);}
+    void preload(Runnable completed){
+        if(categoryReady||loading){if(categoryReady&&completed!=null)a.runOnUiThread(completed);return;}
         loading=true;
         executor.execute(()->{try{
             JSONArray arr=new JSONArray(host.get(host.api("get_series_categories")));List<Cat> cs=new ArrayList<>();
             for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);if(o==null)continue;String id=o.optString("category_id",""),name=o.optString("category_name","");if(!id.isEmpty()&&!name.isEmpty())cs.add(new Cat(id,name));}
-            a.runOnUiThread(()->{categories.clear();categories.addAll(cs);categoryReady=true;loading=false;if(visible())show();});
-        }catch(Exception e){a.runOnUiThread(()->{loading=false;if(visible())message("Não foi possível carregar categorias: "+e.getMessage());});}});
+            a.runOnUiThread(()->{categories.clear();categories.addAll(cs);categoryReady=true;loading=false;if(visible())show();if(completed!=null)completed.run();});
+        }catch(Exception e){a.runOnUiThread(()->{loading=false;if(visible())message("Não foi possível carregar categorias: "+e.getMessage());if(completed!=null)completed.run();});}});
     }
     void savePosition(){save();}
     private final Set<String> pending=new HashSet<>();
