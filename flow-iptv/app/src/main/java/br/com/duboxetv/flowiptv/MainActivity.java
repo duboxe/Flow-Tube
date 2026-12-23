@@ -517,7 +517,7 @@ public final class MainActivity extends Activity {
         EditText kidsInline=new EditText(this);kidsInline.setTag("kid-search-input");kidsInline.setId(View.generateViewId());kidsInline.setSingleLine(true);kidsInline.setText(kidSearch);
         kidsInline.setTextColor(Color.WHITE);kidsInline.setHintTextColor(0xffbdccda);kidsInline.setTextSize(12);
         kidsInline.setHint("Buscar nome...");kidsInline.setBackground(shape(0xff19314a,CYAN));
-        kidsInline.setOnKeyListener((view,key,event)->{if(event.getAction()==KeyEvent.ACTION_DOWN&&key==KeyEvent.KEYCODE_DPAD_DOWN&&firstKidCard!=null){firstKidCard.requestFocus();return true;}return false;});kidsSearchLine.addView(kidsInline,lp(190,38,2));
+        kidsInline.setOnKeyListener((view,key,event)->{if(event.getAction()!=KeyEvent.ACTION_DOWN)return false;if(key==KeyEvent.KEYCODE_DPAD_DOWN&&firstKidCard!=null){firstKidCard.requestFocus();return true;}if(key==KeyEvent.KEYCODE_DPAD_UP){View target=root.findViewWithTag("flow-nav-4");if(target==null)target=root.findViewWithTag("kid-search");if(target!=null&&target.isFocusable()){target.requestFocus();return true;}}return false;});kidsSearchLine.addView(kidsInline,lp(190,38,2));
         kidsSearchLine.addView(button("⌕ BUSCAR",()->{kidSearch=kidsInline.getText().toString().trim();kidsScreen();}),lp(90,40,1));
         kidsSearchLine.addView(button("LIMPAR",()->{kidSearch="";kidsInline.setText("");kidsScreen();}),lp(85,40,1));
         kidsInline.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
