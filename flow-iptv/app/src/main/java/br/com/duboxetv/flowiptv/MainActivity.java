@@ -2,6 +2,15 @@ package br.com.duboxetv.flowiptv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
+import android.app.DownloadManager;
+import android.database.Cursor;
+import android.os.Environment;
+import android.content.Intent;
+import android.content.Context;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import java.io.File;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -799,23 +808,130 @@ public final class MainActivity extends Activity {
             default:break;
         }
     }
+    private static final String TIZEN_APK_URL="https://famys.praiatdboa.click/download.php?file=cobalt-arm.apk";
+    private static final String TIZEN_APK_NAME="Flow-TizenTube-Cobalt.apk";
+    private DownloadManager tizenDownloadManager;
+    private long tizenDownloadId=-1;
+    private ProgressDialog tizenDownloadDialog;
+    private Runnable tizenDownloadPoll;
+    private boolean waitingTizenInstallPermission=false;
+
     private void openTizenTube(){
-        // Abre o TizenTube Cobalt oficial já instalado, sem recriar o player nem usar WebView.
-        final String packageName="io.gh.reisxd.tizentube.cobalt";
-        android.content.Intent launch=getPackageManager().getLaunchIntentForPackage(packageName);
-        if(launch==null){
-            new AlertDialog.Builder(this).setTitle("TizenTube")
-                .setMessage("Para abrir o YouTube pelo Flow, instale primeiro o TizenTube Cobalt oficial (v2.0.3). Depois volte ao Flow e selecione YOUTUBE novamente. O aplicativo TizenTube é instalado separadamente; o Flow mantém seu login e seu player IPTV independentes.")
-                .setPositiveButton("BAIXAR TIZENTUBE", (d,w)->{
-                    try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/reisxd/TizenTubeCobalt/releases/latest")));}
-                    catch(Exception error){dialog("Não foi possível abrir a página de download: "+error.getMessage());}
-                })
-                .setNegativeButton("AGORA NÃO",null).show();
+        String installedPackage=getSharedPreferences("flow_tizen",MODE_PRIVATE)
+            .getString("package_name","io.gh.reisxd.tizentube.cobalt");
+        Intent launch=getPackageManager().getLaunchIntentForPackage(installedPackage);
+        if(launch!=null){
+            try{startActivity(launch);return;}
+            catch(Exception error){dialog("Não foi possível abrir o TizenTube: "+error.getMessage());return;}
+        }
+        new AlertDialog.Builder(this).setTitle("YouTube • TizenTube")
+            .setMessage("O TizenTube ainda não está instalado. Deseja baixar o APK diretamente pelo Flow? O download terá uma barra de progresso e, ao terminar, o Android exibirá a confirmação de instalação.")
+            .setPositiveButton("BAIXAR E INSTALAR",(d,w)->downloadTizenTube())
+            .setNegativeButton("CANCELAR",null).show();
+    }
+
+    private void downloadTizenTube(){
+        try{
+            tizenDownloadManager=(DownloadManager)getSystemService(Context.DOWNLOAD_SERVICE);
+            DownloadManager.Request request=new DownloadManager.Request(Uri.parse(TIZEN_APK_URL));
+            request.setTitle("TizenTube Cobalt");
+            request.setDescription("Baixando instalador para o Flow IPTV Pro");
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(true);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
+            request.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,TIZEN_APK_NAME);
+            tizenDownloadId=tizenDownloadManager.enqueue(request);
+            getSharedPreferences("flow_tizen",MODE_PRIVATE).edit().putLong("download_id",tizenDownloadId).apply();
+            tizenDownloadDialog=new ProgressDialog(this);
+            tizenDownloadDialog.setTitle("Baixando TizenTube");
+            tizenDownloadDialog.setMessage("Conectando ao servidor...");
+            tizenDownloadDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+            tizenDownloadDialog.setIndeterminate(false);
+            tizenDownloadDialog.setMax(100);
+            tizenDownloadDialog.setProgress(0);
+            tizenDownloadDialog.setCancelable(false);
+            tizenDownloadDialog.setButton(ProgressDialog.BUTTON_NEGATIVE,"Cancelar",(d,w)->{
+                if(tizenDownloadManager!=null&&tizenDownloadId!=-1)tizenDownloadManager.remove(tizenDownloadId);
+                if(tizenDownloadPoll!=null)handler.removeCallbacks(tizenDownloadPoll);
+                tizenDownloadId=-1;
+            });
+            tizenDownloadDialog.show();
+            tizenDownloadPoll=()->pollTizenDownload();
+            handler.post(tizenDownloadPoll);
+        }catch(Exception error){dialog("Não foi possível iniciar o download: "+error.getMessage());}
+    }
+
+    private void pollTizenDownload(){
+        if(tizenDownloadManager==null||tizenDownloadId<0)return;
+        DownloadManager.Query query=new DownloadManager.Query().setFilterById(tizenDownloadId);
+        try(Cursor cursor=tizenDownloadManager.query(query)){
+            if(cursor==null||!cursor.moveToFirst()){finishTizenDownloadError("O download não foi encontrado.");return;}
+            int status=cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            long total=cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+            long done=cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+            if(total>0&&tizenDownloadDialog!=null){
+                int percent=(int)Math.min(100,(done*100L)/total);
+                tizenDownloadDialog.setProgress(percent);
+                tizenDownloadDialog.setMessage("Baixando TizenTube... "+(done/1024)+" KB de "+(total/1024)+" KB");
+            }
+            if(status==DownloadManager.STATUS_SUCCESSFUL){
+                if(tizenDownloadDialog!=null)tizenDownloadDialog.dismiss();
+                tizenDownloadId=cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID));
+                requestTizenInstallPermissionAndInstall();
+            }else if(status==DownloadManager.STATUS_FAILED){
+                int reason=cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                finishTizenDownloadError("Falha no download (código "+reason+"). Verifique sua conexão e tente novamente.");
+            }else handler.postDelayed(tizenDownloadPoll,500);
+        }catch(Exception error){finishTizenDownloadError("Erro ao acompanhar o download: "+error.getMessage());}
+    }
+
+    private void finishTizenDownloadError(String message){
+        if(tizenDownloadDialog!=null&&tizenDownloadDialog.isShowing())tizenDownloadDialog.dismiss();
+        if(tizenDownloadPoll!=null)handler.removeCallbacks(tizenDownloadPoll);
+        dialog(message);
+    }
+
+    private void requestTizenInstallPermissionAndInstall(){
+        if(android.os.Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+            waitingTizenInstallPermission=true;
+            new AlertDialog.Builder(this).setTitle("Permitir instalação")
+                .setMessage("O Android precisa permitir que o Flow instale este APK. Na próxima tela, ative 'Permitir desta fonte' e volte ao Flow.")
+                .setPositiveButton("ABRIR CONFIGURAÇÃO",(d,w)->{
+                    try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:"+getPackageName())));}
+                    catch(Exception error){dialog("Abra as configurações de instalação de apps desconhecidos e permita o Flow.");}
+                }).setNegativeButton("DEPOIS",null).show();
             return;
         }
-        try{startActivity(launch);}
-        catch(Exception error){dialog("Não foi possível abrir o TizenTube: "+error.getMessage());}
+        installDownloadedTizenTube();
+    }
+
+    @Override protected void onResume(){
+        super.onResume();
+        if(waitingTizenInstallPermission&&android.os.Build.VERSION.SDK_INT>=26
+            &&getPackageManager().canRequestPackageInstalls()){
+            waitingTizenInstallPermission=false;
+            handler.postDelayed(this::installDownloadedTizenTube,350);
+        }
+    }
+
+    private void installDownloadedTizenTube(){
+        try{
+            long id=tizenDownloadId;
+            if(id<0)id=getSharedPreferences("flow_tizen",MODE_PRIVATE).getLong("download_id",-1);
+            if(id<0)throw new Exception("Não encontrei o APK baixado. Faça o download novamente.");
+            Uri apkUri=tizenDownloadManager!=null?tizenDownloadManager.getUriForDownloadedFile(id):null;
+            if(apkUri==null){
+                DownloadManager dm=(DownloadManager)getSystemService(Context.DOWNLOAD_SERVICE);
+                apkUri=dm.getUriForDownloadedFile(id);
+            }
+            if(apkUri==null)throw new Exception("O arquivo APK não está disponível.");
+            Intent install=new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(apkUri,"application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(install);
+        }catch(Exception error){dialog("Não foi possível abrir o instalador do Android: "+error.getMessage());}
     }
     private void openSeries(){enterSeriesMode(3);}
     private void openAnime(){enterSeriesMode(5);}
