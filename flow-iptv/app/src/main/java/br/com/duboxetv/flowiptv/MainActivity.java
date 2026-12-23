@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
         SharedPreferences savedLogin=getSharedPreferences("flow_login_local",MODE_PRIVATE);
         username.setText(savedLogin.getString("user",""));
         password.setText(savedLogin.getString("pass",""));
-        loginStatus=text("Informe usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,35,3));
+        loginStatus=text("MAC: "+androidDeviceMac()+"\\nInforme usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,48,3));
         loginProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);loginProgress.setIndeterminate(true);loginProgress.setVisibility(View.GONE);box.addView(loginProgress,lp(-1,8,2));
         loginEnter=button("Entrar",this::connect);loginEnter.setBackground(shape(0xff145bc9,CYAN));box.addView(loginEnter,lp(-1,56,3));username.requestFocus();
         if(!manualLogout&&!username.getText().toString().isEmpty()&&!password.getText().toString().isEmpty())handler.post(this::connect);
@@ -259,13 +259,24 @@ public final class MainActivity extends Activity {
         }finally{c.disconnect();}
     }
     private String androidDeviceId(){
-        String id=Settings.Secure.getString(getContentResolver(),Settings.Secure.ANDROID_ID);
-        return id==null||id.trim().isEmpty()?"flow-"+android.os.Build.SERIAL:id;
+        SharedPreferences prefs=getSharedPreferences("flow_device_identity",MODE_PRIVATE);
+        String id=prefs.getString("stable_device_id","");
+        if(id.isEmpty()){
+            id=java.util.UUID.randomUUID().toString().replace("-","");
+            prefs.edit().putString("stable_device_id",id).apply();
+        }
+        return id;
     }
+    private String androidDeviceMac(){
+        String id=androidDeviceId().toUpperCase(Locale.ROOT);
+        String raw=id.length()>=12?id.substring(0,12):String.format(Locale.ROOT,"%1$-12s",id).replace(' ','0');
+        return raw.substring(0,2)+":"+raw.substring(2,4)+":"+raw.substring(4,6)+":"+raw.substring(6,8)+":"+raw.substring(8,10)+":"+raw.substring(10,12);
+    }
+    private String deviceLoadingStatus(String message){return "MAC: "+androidDeviceMac()+"\\n"+message;}
     private void loginNoPainel(String username,String password)throws Exception{
         JSONObject payload=new JSONObject();payload.put("action","login");
         payload.put("username",username);payload.put("password",password);
-        payload.put("device_id",androidDeviceId());payload.put("mac",androidDeviceId());
+        payload.put("device_id",androidDeviceId());payload.put("mac",androidDeviceMac());
         payload.put("version","0.8.0");
         JSONObject result=new JSONObject(postJson(PANEL_API,payload));
         if(!result.optBoolean("ok"))throw new Exception(result.optString("error","Usuário ou senha não autorizados no painel"));
@@ -297,7 +308,7 @@ public final class MainActivity extends Activity {
     private void connect(){
         String u=username.getText().toString().trim(),p=password.getText().toString().trim();
         if(u.isEmpty()||p.isEmpty()){loginStatus.setText("Preencha usuário e senha.");return;}
-        user=u;pass=p;adultUnlocked=false;loginStatus.setText("Conectando... carregando canais, filmes e séries.");username.setVisibility(View.GONE);password.setVisibility(View.GONE);loginEnter.setVisibility(View.GONE);loginProgress.setVisibility(View.VISIBLE);
+        user=u;pass=p;adultUnlocked=false;loginStatus.setText(deviceLoadingStatus("Conectando... carregando canais, filmes e séries."));username.setVisibility(View.GONE);password.setVisibility(View.GONE);loginEnter.setVisibility(View.GONE);loginProgress.setVisibility(View.VISIBLE);
         executor.execute(()->{
             try{
                 loginNoPainel(u,p);
@@ -348,7 +359,7 @@ public final class MainActivity extends Activity {
                     favoriteIds.clear();
                     SharedPreferences prefs=getSharedPreferences("flowiptv",MODE_PRIVATE);
                     favoriteIds.addAll(prefs.getStringSet("fav_"+user,new HashSet<>()));
-                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();movieReady=false;movieLoading=true;movieLoadError="";startupMoviesDone=false;startupSeriesDone=false;startupHomeShown=false;loginProgress.setVisibility(View.VISIBLE);loginStatus.setText("Preparando catálogos: filmes e séries...");if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload(()->{startupSeriesDone=true;finishStartupIfReady();});executor.execute(()->{try{preloadMovies();startupMoviesDone=true;finishStartupIfReady();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoading=false;movieLoadError=e.getClass().getSimpleName();startupMoviesDone=true;startupSeriesDone=true;finishStartupIfReady();if(movieOpenPending){movieOpenPending=false;dialog("Não foi possível carregar os filmes. "+movieLoadError);}});}});
+                    cat="all";kidsLoaded=false;kidsError="";kidsMode=false;programs.clear();epgChecked.clear();schedules.clear();schedulePending.clear();movieReady=false;movieLoading=true;movieLoadError="";startupMoviesDone=false;startupSeriesDone=false;startupHomeShown=false;loginProgress.setVisibility(View.VISIBLE);loginStatus.setText(deviceLoadingStatus("Preparando catálogos: filmes e séries..."));if(seriesScreen==null)seriesScreen=createSeriesScreen();seriesScreen.preload(()->{startupSeriesDone=true;finishStartupIfReady();});executor.execute(()->{try{preloadMovies();startupMoviesDone=true;finishStartupIfReady();}catch(Exception e){runOnUiThread(()->{movieReady=false;movieLoading=false;movieLoadError=e.getClass().getSimpleName();startupMoviesDone=true;startupSeriesDone=true;finishStartupIfReady();if(movieOpenPending){movieOpenPending=false;dialog("Não foi possível carregar os filmes. "+movieLoadError);}});}});
                 });
             }catch(Exception ex){
                 runOnUiThread(()->{loginProgress.setVisibility(View.GONE);username.setVisibility(View.VISIBLE);password.setVisibility(View.VISIBLE);loginEnter.setVisibility(View.VISIBLE);loginStatus.setText("Erro: "+ex.getClass().getSimpleName()+" — "+ex.getMessage());username.requestFocus();});
@@ -603,7 +614,7 @@ public final class MainActivity extends Activity {
             JSONObject o=cs.optJSONObject(i);if(o==null)continue;
             String id=o.optString("category_id");if(id.isEmpty())continue;
             cc.add(new Cat(id,o.optString("category_name")));
-            final int progress=i+1;runOnUiThread(()->loginStatus.setText("Carregando filmes: "+progress+"/"+cs.length()));
+            final int progress=i+1;runOnUiThread(()->loginStatus.setText(deviceLoadingStatus("Carregando filmes: "+progress+"/"+cs.length())));
             try{
                 JSONArray ms=new JSONArray(request(api("get_vod_streams")+"&category_id="+Uri.encode(id)));
                 for(int j=0;j<ms.length();j++){JSONObject v=ms.optJSONObject(j);if(v!=null&&v.optInt("stream_id")>0&&seen.add(v.optInt("stream_id")))mm.add(new Vod(v.optInt("stream_id"),v.optString("name"),v.optString("category_id",id),v.optString("stream_icon"),v.optString("container_extension","mp4")));}
@@ -650,12 +661,13 @@ public final class MainActivity extends Activity {
     }
     private void movieShelf(LinearLayout content,String label,List<Vod> items,int limit){
         if(!label.isEmpty())content.addView(text(label,15,Color.WHITE,true),lp(-1,30,4));GridLayout grid=new GridLayout(this);grid.setColumnCount(6);content.addView(grid);int count=0;int width=Math.max(px(70),(getResources().getDisplayMetrics().widthPixels-px(240))/6-px(8));
-        for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);card.setId(View.generateViewId());if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setPadding(px(3),px(3),px(3),px(3));card.setOnFocusChangeListener((w,b)->{w.setForeground(b?shape(0x00000000,0xff00e5ff):null);w.setElevation(b?px(12):0);w.setScaleX(b?1.035f:1f);w.setScaleY(b?1.035f:1f);if(b){lastMovieFocusedId=v.id;scheduleMovieTrailer(v);}else if(movieTrailerTargetId==v.id)clearMovieTrailer();});ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setTag(v.id);if(restoreMovieFocus&&lastMovieFocusedId==v.id){restoreMovieFocus=false;card.post(card::requestFocus);}
+        for(Vod v:items){                LinearLayout card=col();card.setFocusable(true);card.setId(View.generateViewId());if(firstMovieCard==null)firstMovieCard=card;card.setBackground(shape(0xff171717,0));card.setPadding(px(3),px(3),px(3),px(3));card.setOnFocusChangeListener((w,b)->{w.setForeground(b?shape(0x00000000,0xff00e5ff):null);w.setElevation(b?px(12):0);w.setScaleX(b?1.035f:1f);w.setScaleY(b?1.035f:1f);if(b){lastMovieFocusedId=v.id;Integer index=movieIndexById.get(v.id);if(index!=null){moviePageOffset=Math.max(0,index-12);}scheduleMovieTrailer(v);}else if(movieTrailerTargetId==v.id)clearMovieTrailer();});ImageView art=new ImageView(this);art.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(art,new LinearLayout.LayoutParams(-1,Math.round(width*1.45f)));loadMovieArt(art,v.poster);TextView title=text((moviePrefs().getBoolean("fav_"+v.id,false)?"★ ":"")+v.name,12,Color.WHITE,true);title.setTextColor(moviePrefs().getBoolean("fav_"+v.id,false)?0xffffd54f:Color.WHITE);title.setMaxLines(2);card.addView(title,lp(-1,42,1));card.setTag(v.id);if(restoreMovieFocus&&lastMovieFocusedId==v.id){restoreMovieFocus=false;card.post(card::requestFocus);}
             card.setOnClickListener(w->{lastMovieFocusedId=v.id;movieDetails(v);});card.setOnLongClickListener(w->{boolean fav=!moviePrefs().getBoolean("fav_"+v.id,false);moviePrefs().edit().putBoolean("fav_"+v.id,fav).apply();title.setText((fav?"★ ":"")+v.name);title.setTextColor(fav?0xffffd54f:Color.WHITE);return true;});GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=width;p.height=-2;p.setMargins(px(3),px(3),px(3),px(3));grid.addView(card,p);if(++count>=limit)break;}
         if(count==0)content.addView(text("Nenhum filme encontrado",14,Color.WHITE,false));
     }
     private Runnable movieRender; private LinearLayout movieMenu;
     private View firstMovieCard,firstKidCard;
+    private final Map<Integer,Integer> movieIndexById=new HashMap<>();
     private boolean adultUnlocked=false;
     private boolean adultName(String name){return normalizeProvider(name).matches(".*(ADULTO|ADULT|XXX|18\\+|EROTIC|PORN).*");}
     private final Set<Integer> adultMovieIds=new HashSet<>(); private boolean adultMovie(Vod v){return adultMovieIds.contains(v.id); }
@@ -699,6 +711,14 @@ public final class MainActivity extends Activity {
             for(Vod v:movies){if(adultMovie(v)&&!adultUnlocked)continue;if((savedMovies.get("pos_"+v.id) instanceof Long && (Long)savedMovies.get("pos_"+v.id)>=10000))recent.add(v);if(launchIds.contains(v.category))launch.add(v);
                 if((movieCategory.equals("home")||movieCategory.equals("all")||movieCategory.equals(v.category)||movieCategory.equals("fav")&&Boolean.TRUE.equals(savedMovies.get("fav_"+v.id))||movieCategory.equals("resume")&&(savedMovies.get("pos_"+v.id) instanceof Long && (Long)savedMovies.get("pos_"+v.id)>=10000))&&v.name.toLowerCase(Locale.ROOT).contains(queryLower))selected.add(v);}
             recent.sort((x,y)->Long.compare(moviePrefs().getLong("seen_"+y.id,0),moviePrefs().getLong("seen_"+x.id,0)));
+            movieIndexById.clear();
+            for(int i=0;i<selected.size();i++)movieIndexById.put(selected.get(i).id,i);
+            if(restoreMovieFocus&&!movieCategory.equals("home")){
+                int restoreIndex=-1;
+                for(int i=0;i<selected.size();i++)if(selected.get(i).id==lastMovieFocusedId){restoreIndex=i;break;}
+                if(restoreIndex>=0){offset[0]=Math.max(0,restoreIndex-12);moviePageOffset=offset[0];}
+                else restoreMovieFocus=false;
+            }
             if(movieCategory.equals("home")&&movieQuery.isEmpty()){
                 if(!recent.isEmpty())movieHero(content,recent.get(0));else if(!launch.isEmpty())movieHero(content,launch.get(0));else if(!selected.isEmpty())movieHero(content,selected.get(0));
                 movieShelf(content,"LANÇAMENTOS RECENTES",launch,6);
