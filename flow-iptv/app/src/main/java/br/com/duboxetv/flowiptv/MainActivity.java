@@ -211,7 +211,7 @@ public final class MainActivity extends Activity {
         SharedPreferences savedLogin=getSharedPreferences("flow_login_local",MODE_PRIVATE);
         username.setText(savedLogin.getString("user",""));
         password.setText(savedLogin.getString("pass",""));
-        loginStatus=text("MAC: "+androidDeviceMac()+"\\nInforme usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,48,3));
+        loginStatus=text("MAC: "+androidDeviceMac()+"\nInforme usuário e senha da sua lista.",13,0xffb6ccdf,false);box.addView(loginStatus,lp(-1,48,3));
         loginProgress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);loginProgress.setIndeterminate(true);loginProgress.setVisibility(View.GONE);box.addView(loginProgress,lp(-1,8,2));
         loginEnter=button("Entrar",this::connect);loginEnter.setBackground(shape(0xff145bc9,CYAN));box.addView(loginEnter,lp(-1,56,3));username.requestFocus();
         if(!manualLogout&&!username.getText().toString().isEmpty()&&!password.getText().toString().isEmpty())handler.post(this::connect);
@@ -272,7 +272,7 @@ public final class MainActivity extends Activity {
         String raw=id.length()>=12?id.substring(0,12):String.format(Locale.ROOT,"%1$-12s",id).replace(' ','0');
         return raw.substring(0,2)+":"+raw.substring(2,4)+":"+raw.substring(4,6)+":"+raw.substring(6,8)+":"+raw.substring(8,10)+":"+raw.substring(10,12);
     }
-    private String deviceLoadingStatus(String message){return "MAC: "+androidDeviceMac()+"\\n"+message;}
+    private String deviceLoadingStatus(String message){return "MAC: "+androidDeviceMac()+"\n"+message;}
     private void loginNoPainel(String username,String password)throws Exception{
         JSONObject payload=new JSONObject();payload.put("action","login");
         payload.put("username",username);payload.put("password",password);
@@ -1132,7 +1132,7 @@ public final class MainActivity extends Activity {
             if(start<=0||end<=start)continue;
             String title=entry.optString("title","").trim();
             if("1".equals(entry.optString("title_is_base64","1")) &&
-                title.matches("[A-Za-z0-9+/=\\r\\n]+")){
+                title.matches("[A-Za-z0-9+/=\\r\n]+")){
                 try {
                     String decoded=new String(Base64.decode(title,Base64.DEFAULT),StandardCharsets.UTF_8);
                     if(!decoded.isEmpty()&&!decoded.contains("\uFFFD")&&!decoded.contains("\u0000"))
