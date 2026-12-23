@@ -336,7 +336,13 @@ final class SeriesScreen {
             if(key==KeyEvent.KEYCODE_DPAD_DOWN)destination=firstCard;
             else if(key==KeyEvent.KEYCODE_DPAD_RIGHT)destination=categorySearchButton;
             else if(key==KeyEvent.KEYCODE_DPAD_LEFT)destination=selectedPlatformTile!=null?selectedPlatformTile:lastMenuSelection;
-            else if(key==KeyEvent.KEYCODE_DPAD_UP)destination=selectedPlatformTile!=null?selectedPlatformTile:lastMenuSelection;
+            else if(key==KeyEvent.KEYCODE_DPAD_UP){
+                destination=selectedPlatformTile!=null?selectedPlatformTile:lastMenuSelection;
+                if(destination==null||!destination.isFocusable()){
+                    int tab=mode.equals("kids")?4:mode.equals("anime")?5:mode.equals("dorama")?6:3;
+                    destination=root.findViewWithTag("flow-nav-"+tab);
+                }
+            }
             if(destination!=null&&destination.isFocusable()){destination.requestFocus();return true;}
             return false;
         });
