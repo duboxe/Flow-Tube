@@ -927,6 +927,14 @@ public final class MainActivity extends Activity {
                 apkUri=dm.getUriForDownloadedFile(id);
             }
             if(apkUri==null)throw new Exception("O arquivo APK não está disponível.");
+            File apkFile=new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),TIZEN_APK_NAME);
+            if(apkFile.exists()){
+                PackageInfo archive=getPackageManager().getPackageArchiveInfo(apkFile.getAbsolutePath(),0);
+                if(archive!=null&&archive.packageName!=null&&!archive.packageName.isEmpty()){
+                    getSharedPreferences("flow_tizen",MODE_PRIVATE).edit()
+                        .putString("package_name",archive.packageName).apply();
+                }
+            }
             Intent install=new Intent(Intent.ACTION_VIEW);
             install.setDataAndType(apkUri,"application/vnd.android.package-archive");
             install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
